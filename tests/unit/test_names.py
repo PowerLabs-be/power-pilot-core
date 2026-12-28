@@ -110,7 +110,9 @@ def test_translation_follows_english(package: Path) -> None:
 def test_new_cloud_text_stops_the_build(package: Path) -> None:
     """A person must decide what to do with it."""
     write(package, en={"config": {"abort": {"x": "Log in to Home Assistant Link"}}})
-    with pytest.raises(names.NameRuleError, match=r"hue: config\.abort\.x"):
+    with pytest.raises(
+        names.NameRuleError, match=r"components/hue/.*: config\.abort\.x"
+    ):
         names.rename_translations(package)
 
 
@@ -127,6 +129,16 @@ def test_own_text(package: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert read(package, "es") == {"c": "x"}
 
 
+def test_own_text_for_a_fix(package: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A text of a fix is new in every language, we add our own."""
+    monkeypatch.setattr(names, "OWN_TEXTS", {("hue", "a.b"): {"nl": "Nieuw"}})
+    write(package, en={"a": {"b": "New Home Assistant"}}, de={"a": {"b": "Alt"}})
+    names.rename_translations(package)
+    assert read(package, "en") == {"a": {"b": "New Power Pilot"}}
+    assert read(package, "nl") == {"a": {"b": "Nieuw"}}
+    assert read(package, "de") == {}
+
+
 @pytest.mark.parametrize("table", ["OWN_TEXTS", "KEEP_KEYS"])
 def test_unused_key_stops_the_build(
     package: Path, monkeypatch: pytest.MonkeyPatch, table: str
@@ -135,7 +147,7 @@ def test_unused_key_stops_the_build(
     write(package, en={"a": "x"})
     value = {("hue", "gone"): {}} if table == "OWN_TEXTS" else {"hue": ("gone",)}
     monkeypatch.setattr(names, table, value)
-    with pytest.raises(names.NameRuleError, match="no longer exist"):
+    with pytest.raises(names.NameRuleError, match="no longer exists"):
         names.rename_translations(package)
 
 

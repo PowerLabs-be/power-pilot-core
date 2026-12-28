@@ -1,7 +1,7 @@
 """Apply the name rule to texts: translations, manifests and Python strings."""
 
 import ast
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 import importlib.util
 import json
 from pathlib import Path
@@ -71,8 +71,8 @@ _ONLINE_SERVICE = {
     "nl": "Deze integratie gebruikt een onlinedienst die geen deel uitmaakt van Power "
     "Pilot. Je kunt ze daarom niet instellen en je er niet opnieuw bij aanmelden.",
 }
-# Texts that only make sense with the cloud service. Languages without their
-# own text here lose the key and fall back to English.
+# Our own texts, by integration and key. Languages that are not listed show
+# English. Leave out "en" to keep the English text of Home Assistant or of a fix.
 OWN_TEXTS = {
     ("abrp", "config.abort.cloud_not_enabled"): _ONLINE_SERVICE,
     ("aladdin_connect", "config.abort.cloud_not_enabled"): _ONLINE_SERVICE,
@@ -121,13 +121,30 @@ class NameRuleError(Exception):
     """A text needs a decision by a person."""
 
 
-def walk(node: Any, path: tuple[str, ...] = ()) -> Iterator[tuple[str, str]]:
-    """Yield all texts of a translation file with their key."""
+def flatten(node: Any, path: tuple[str, ...] = ()) -> Iterator[tuple[tuple, str]]:
+    """Yield all texts of a translation file with the path to them."""
     if isinstance(node, dict):
         for key, value in node.items():
-            yield from walk(value, (*path, key))
+            yield from flatten(value, (*path, key))
     elif isinstance(node, str):
-        yield ".".join(path), node
+        yield path, node
+
+
+def nest(texts: dict[tuple[str, ...], str]) -> dict:
+    """Turn the result of flatten back into a translation file."""
+    result: dict = {}
+    for (*path, name), text in texts.items():
+        node = result
+        for part in path:
+            node = node.setdefault(part, {})
+        node[name] = text
+    return result
+
+
+def walk(node: Any) -> Iterator[tuple[str, str]]:
+    """Yield all texts of a translation file with their key."""
+    for path, text in flatten(node):
+        yield ".".join(path), text
 
 
 def is_kept_key(component: str, key: str) -> bool:
@@ -138,22 +155,10 @@ def is_kept_key(component: str, key: str) -> bool:
     )
 
 
-def _map(node: Any, change: Callable[[str, str], str | None], path: str = "") -> Any:
-    """Return a copy with every text changed. None removes the text."""
-    if not isinstance(node, dict):
-        return change(path, node) if isinstance(node, str) else node
-    result = {}
-    for key, value in node.items():
-        new = _map(value, change, f"{path}.{key}" if path else key)
-        if new is not None and (new != {} or value == {}):
-            result[key] = new
-    return result
-
-
 def rename_translations(package: Path) -> str:
     """Rename all languages of all integrations."""
     changed = files = 0
-    own_texts = set(OWN_TEXTS)
+    unused_texts = set(OWN_TEXTS)
     unused_prefixes = {
         (component, prefix) for component, keys in KEEP_KEYS.items() for prefix in keys
     }
@@ -162,14 +167,17 @@ def rename_translations(package: Path) -> str:
         component = folder.parent.name
         if component in SKIP_COMPONENTS:
             continue
+        own = {
+            key: texts for (name, key), texts in OWN_TEXTS.items() if name == component
+        }
         english = dict(walk(json.loads((folder / "en.json").read_text("utf-8"))))
         for key, text in english.items():
-            if rule.names_cloud_service(text) and (component, key) not in OWN_TEXTS:
+            if rule.names_cloud_service(text) and "en" not in own.get(key, {}):
                 raise NameRuleError(
-                    f"{component}: {key} names the cloud service, add it to OWN_TEXTS:"
-                    f"\n{text}"
+                    f"components/{component}/translations/en.json: {key} names the "
+                    f"cloud service, add it to OWN_TEXTS:\n{text}"
                 )
-            own_texts.discard((component, key))
+            unused_texts.discard((component, key))
             if rule.has_name(text):
                 unused_prefixes -= {
                     (component, prefix)
@@ -185,26 +193,34 @@ def rename_translations(package: Path) -> str:
             or (rule.has_name(text) and rule.brand(text) == text)
         }
 
-        for file in sorted(folder.glob("*.json")):
-            language = file.stem
-
-            def change(key: str, text: str) -> str | None:
-                if (own := OWN_TEXTS.get((component, key))) is not None:
-                    return own.get(language)
-                return text if key in kept else rule.brand(text)
-
-            before = json.loads(file.read_text("utf-8"))
-            after = _map(before, change)
+        languages = {file.stem for file in folder.glob("*.json")}
+        for language in sorted(languages.union(*own.values())):
+            file = folder / f"{language}.json"
+            before = {}
+            if language in languages:
+                before = dict(flatten(json.loads(file.read_text("utf-8"))))
+            after = {}
+            for path, text in before.items():
+                key = ".".join(path)
+                if key in own and language != "en":
+                    continue
+                after[path] = text if key in kept else rule.brand(text)
+            for key, texts in own.items():
+                if language in texts:
+                    after[tuple(key.split("."))] = texts[language]
             if after != before:
                 files += 1
-                old = dict(walk(before))
-                changed += sum(old[key] != text for key, text in walk(after))
+                changed += sum(before.get(path) != text for path, text in after.items())
                 file.write_text(
-                    json.dumps(after, ensure_ascii=False, indent=4), encoding="utf-8"
+                    json.dumps(nest(after), ensure_ascii=False, indent=4),
+                    encoding="utf-8",
                 )
 
-    if own_texts or unused_prefixes:
-        raise NameRuleError(f"keys no longer exist: {own_texts | unused_prefixes}")
+    for component, key in sorted(unused_texts | unused_prefixes):
+        raise NameRuleError(
+            f"components/{component}/translations/en.json: {key} no longer exists, "
+            "update OWN_TEXTS or KEEP_KEYS"
+        )
     return f"translations: {changed} texts in {files} files"
 
 
@@ -267,7 +283,7 @@ def user_strings(tree: ast.Module) -> Iterator[ast.Constant]:
             yield node
 
 
-def rename_python_strings(source: str) -> tuple[str, int]:
+def rename_python_strings(source: str, file: str = "") -> tuple[str, int]:
     """Rename the product in all user strings, return the source and the count."""
     lines = source.encode().splitlines(keepends=True)
     offsets = [0]
@@ -290,7 +306,9 @@ def rename_python_strings(source: str) -> tuple[str, int]:
         data = data[:start] + part + data[end:]
     result = data.decode()
     if any("Home Assistant" in node.value for node in user_strings(ast.parse(result))):
-        raise NameRuleError("a name is split over two lines, use an edit in apply.py")
+        raise NameRuleError(
+            f"{file}: a name is split over two lines, use an edit in apply.py"
+        )
     return result, len(spans)
 
 
@@ -298,7 +316,7 @@ def rename_python(package: Path) -> str:
     """Rename the strings of the listed files."""
     for name, expected in PYTHON_FILES.items():
         file = package / name
-        source, count = rename_python_strings(file.read_text("utf-8"))
+        source, count = rename_python_strings(file.read_text("utf-8"), name)
         if count != expected:
             raise NameRuleError(
                 f"{name}: {count} strings with the name, expected {expected}. Check "

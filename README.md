@@ -52,14 +52,25 @@ A fix is one change to the code of Home Assistant, kept as one file in `fixes/`.
 
 **Take over a fix that Home Assistant made but did not release yet**
 
+On the page of the pull request, click the id in "merged commit ... into dev" and copy the address. Not one from the tab Commits, that can be a part of the fix.
+
 ```bash
-./fixes.sh backport <full id of the commit>
+./fixes.sh backport https://github.com/home-assistant/core/commit/...
 ./fixes.sh save
 ```
 
 **Release it:** raise `rebuild` in `pins.json` and open a pull request. Then steps 6 and 7 above.
 
-**At an update of Home Assistant:** the daily issue says for each fix if it still fits. `./fixes.sh update` moves them to the new version, and drops those that Home Assistant took over. A `conflict` needs your eyes: solve it in `work/`.
+**At an update of Home Assistant:** the daily issue says how each fix fits on the new version, like `./fixes.sh check <version>` does:
+
+| | What to do |
+|---|---|
+| `fits` | Nothing: the files it changes are exactly what they were when you saved it |
+| `moved` | Normal, Home Assistant changed those files too: `./fixes.sh update <version>`, then `./fixes.sh save` |
+| `in upstream` | Home Assistant has it now. The same two commands drop ours |
+| `conflict` | The same two, but git first asks you to solve something in `work/` |
+
+The build only takes fixes that `fits`. Otherwise a fix could land in the wrong place, because Home Assistant repeats a lot of code.
 
 **Remove it:** delete the file in `fixes/`. Is the fix useful for everybody? Then [offer it to Home Assistant](https://contributors.home-assistant.io/core/). Once they release it, you no longer have to maintain it.
 
@@ -123,6 +134,7 @@ tests/fixes/throwaway.sh raspberrypi5-64   # tries a fix that is thrown away
 ```
 
 `test.sh` lets the official image make an installation with a cloud login, linked accounts, backups and history. Then it starts our image on it, twice, once in recovery mode, and once as a new installation. Nothing in the test can reach the internet or your own network.
+tests/fixes/tool_test.sh                   # tests fixes.sh
 
 ## Settings on GitHub
 

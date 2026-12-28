@@ -9,6 +9,7 @@ libraries of all integrations are installed already. So a patch alone could
 change nothing, or make Core download a library at every start.
 """
 
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -26,6 +27,12 @@ REQUIREMENTS = ("requirements.txt", "requirements_all.txt", "pyproject.toml")
 # In the official image too, but outside the tree. A fix would do nothing.
 OUT_OF_REACH = ("Dockerfile", "machine/", "rootfs/")
 _REFERENCE = re.compile(r"\[%key:(.+?)%\]")
+# The part of a patch above the changes of one file. A file that only moves has
+# no index line, git changes nothing in it.
+_RESULT = re.compile(
+    r"^diff --git a/.+ b/(.+)\n(?:(?!diff --git ).+\n)*?index [0-9a-f]+\.\.([0-9a-f]+)",
+    re.MULTILINE,
+)
 
 type Texts = dict[tuple[str, ...], str]
 
@@ -48,6 +55,26 @@ def changed_files(fix: Path) -> list[str]:
         text=True,
     )
     return [line.split("\t")[2] for line in result.stdout.split("\0") if line]
+
+
+def check_result(root: Path, fix: Path, files: list[str]) -> None:
+    """Stop when a file is not exactly what it was when the fix was saved.
+
+    Git looks at a few lines around a change, and Home Assistant repeats a lot
+    of code. So a fix can land in the wrong function without an error.
+    """
+    for file, expected in _RESULT.findall(fix.read_text("utf-8")):
+        if file not in files:
+            continue
+        found = "0" * 40  # A file that the fix removes
+        if (path := root / file).exists():
+            content = path.read_bytes()
+            found = hashlib.sha1(b"blob %d\0%b" % (len(content), content)).hexdigest()
+        if found != expected:
+            raise FixError(
+                f"{fix.name} was not made for this version: {file} is not what it was "
+                "when the fix was saved. See ./fixes.sh check, then open and save it"
+            )
 
 
 def changed_by(message: str) -> str | None:
@@ -77,6 +104,7 @@ def apply_fix(root: Path, fix: Path) -> list[str]:
     command = ["git", "apply", *includes, fix]
     if subprocess.run(command, cwd=root, check=False).returncode:
         raise FixError(f"{fix.name} does not fit, see ./fixes.sh check")
+    check_result(root, fix, used)
     print(f"fixes: {fix.name}, {len(used)} of {len(files)} files are in the image")
     return used
 

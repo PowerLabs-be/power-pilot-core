@@ -52,6 +52,11 @@ done
 git -C work add .
 git -C work -c user.name=Test -c user.email=test@example.com commit --quiet \
   --message "Throwaway fix"
+# Nothing is saved yet. Without this, an image without the fix looks fine.
+if message="$(./build.sh "$machine" 2>&1)" || [[ "$message" != *"To keep them: ./fixes.sh save"* ]]; then
+  echo "build.sh does not say that the fix is not saved: $message" >&2
+  exit 1
+fi
 ./fixes.sh save
 
 ./build.sh "$machine"

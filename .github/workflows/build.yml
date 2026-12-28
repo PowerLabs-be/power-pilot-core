@@ -47,6 +47,8 @@ jobs:
         run: |
           python3 -m pip install pytest==9.2.0
           python3 -m pytest -q tests/unit
+      - name: Test the tool for our own fixes
+        run: tests/fixes/tool_test.sh
       - name: Check if our own fixes still fit
         run: ./fixes.sh check
       - name: Check if a change needs a new version number

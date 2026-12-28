@@ -81,8 +81,11 @@ core=(
   --build-arg "BUILD_VERSION=${version}"
   --build-arg "GATE_OPTIONS=${GATE_OPTIONS:-}"
 )
-if compgen -G 'fixes/*.patch' >/dev/null; then
+# Also without fixes: the first one can be in work/ and not saved yet
+if [[ -e work ]] || compgen -G 'fixes/*.patch' >/dev/null; then
   ./fixes.sh check
+fi
+if compgen -G 'fixes/*.patch' >/dev/null; then
   prepare_source out/source
   build "${machine}-fixes-test" Dockerfile --target fixes-test \
     --build-context source=out/source "${core[@]}"

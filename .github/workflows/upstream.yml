@@ -1,0 +1,53 @@
+# Looks every day for a new stable release of Home Assistant and opens an issue
+# with the steps. When issues are switched off in the settings of this
+# repository, the run fails instead, and GitHub sends an email about that.
+#
+# GitHub stops this schedule after 60 days without a commit in the repository.
+name: Upstream
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Look for a new release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write # Open the issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare with pins.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 ci/check_upstream.py >result.txt
+          if [[ ! -s result.txt ]]; then
+            echo "Nothing new" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          cat result.txt >>"$GITHUB_STEP_SUMMARY"
+          title="$(head -n 1 result.txt)"
+          tail -n +2 result.txt >body.md
+          if ! open="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all \
+            --search "in:title \"$title\"" --json title --jq '.[].title')"; then
+            echo "::error::$title. Issues are switched off, see the summary for the steps."
+            exit 1
+          fi
+          if grep -Fxq "$title" <<<"$open"; then
+            echo "There is an issue already"
+            exit 0
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file body.md

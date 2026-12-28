@@ -12,8 +12,7 @@
 #   IMAGE             local name, default power-pilot-core
 #   BASE_CORE, BASE_LANDINGPAGE
 #                     exact official images, the workflow passes checked digests
-#   OUT               folder for OCI archives. What is loaded into Docker and
-#                     tested then comes from the same file that is published
+#   OUT               folder for OCI archives, the files that are published
 #   GATE_OPTIONS      --skip-frontend-names to try the official frontend
 set -euo pipefail
 
@@ -33,7 +32,7 @@ build() { # <tag> <dockerfile> <options...>
   local output=(--load)
   if [[ -n "${OUT:-}" && "$tag" != *-test ]]; then
     mkdir -p "$OUT"
-    output=(--output "type=oci,dest=${OUT}/${tag}.tar,name=docker.io/library/${image}:${tag}")
+    output+=(--output "type=oci,dest=${OUT}/${tag}.tar")
   fi
   docker buildx build \
     --platform "linux/${arch}" \
@@ -42,8 +41,19 @@ build() { # <tag> <dockerfile> <options...>
     --tag "${image}:${tag}" \
     "${output[@]}" \
     "$@" .
-  if [[ "${output[0]}" == --output ]]; then
-    docker load --input "${OUT}/${tag}.tar"
+  if [[ ${#output[@]} -gt 1 ]]; then
+    check_same "$tag"
+  fi
+}
+
+# The archive that is published must be the image that is loaded and tested
+check_same() { # <tag>
+  local loaded archive
+  loaded="$(docker image inspect --format '{{json .RootFS.Layers}}' "${image}:$1")"
+  archive="$(python3 ci/archive_layers.py "${OUT}/$1.tar")"
+  if [[ "$loaded" != "$archive" ]]; then
+    echo "${OUT}/$1.tar is not the image that was loaded" >&2
+    exit 1
   fi
 }
 

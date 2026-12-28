@@ -164,7 +164,9 @@ def add_cloud_files() -> None:
     )
     folder = Path("/config/.cloud")
     folder.mkdir(exist_ok=True)
-    (folder / "production_auth.json").write_text('{"id_token": "seed"}')
+    (folder / "production_auth.json").write_text(
+        '{"id_token": "seed", "access_token": "seed", "refresh_token": "seed"}'
+    )
 
 
 if __name__ == "__main__":

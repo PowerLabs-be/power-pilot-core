@@ -38,8 +38,8 @@ ALERT = {
 }
 
 CORE = {
-    "version": "2026.12.3",
-    "version_latest": "2026.12.4",
+    "version": "2026.12.4",
+    "version_latest": "2026.12.4.1",
     "update_available": True,
     "machine": "raspberrypi5-64",
     "ip_address": "172.30.32.1",
@@ -67,7 +67,7 @@ STATS = {
 SUPERVISOR = {
     "info": {
         "supervisor": "2026.12.5.dev1601",
-        "homeassistant": "2026.12.3",
+        "homeassistant": "2026.12.4",
         "hassos": "19.0",
         "docker": "29.0.0",
         "hostname": "homeassistant",

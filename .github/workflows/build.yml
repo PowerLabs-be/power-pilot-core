@@ -1,12 +1,15 @@
 # Builds and tests the images of every machine. A push or pull request stops
-# there. Only a tag, or a manual run on the default branch, also publishes, and
-# only when every machine passed its tests in the same run.
+# there. Only a manual run on the default branch, or a tag like pp-2026.12.4, also
+# publishes, and only when every machine passed its tests in the same run.
+#
+# Our tags start with pp-. The ones without it are of Home Assistant: they get into
+# every clone that knows its repository, and point at its source.
 name: Build
 
 on:
   push:
     branches: [power-pilot]
-    tags: ["20[0-9][0-9].*"]
+    tags: ["pp-*"]
   pull_request:
     branches: [power-pilot]
   workflow_dispatch:
@@ -57,8 +60,8 @@ jobs:
           version="$(python3 pins.py version)"
           publish=false
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            if [[ "$GITHUB_REF_NAME" != "$version" ]]; then
-              echo "::error::Tag $GITHUB_REF_NAME does not match pins.json ($version)"
+            if [[ "$GITHUB_REF_NAME" != "pp-$version" ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match pins.json (pp-$version)"
               exit 1
             fi
             # Asks GitHub, because this repository also has the whole history of
@@ -78,10 +81,14 @@ jobs:
             publish=true
           fi
           # The last job makes the release, so all machines have this version
-          if [[ "$publish" == true ]] &&
-            gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::$version is published already. Raise \"rebuild\" in pins.json."
-            exit 1
+          if [[ "$publish" == true ]]; then
+            if found="$(gh release view "pp-$version" --repo "$GITHUB_REPOSITORY" 2>&1)"; then
+              echo "::error::$version is published already. Raise \"rebuild\" in pins.json."
+              exit 1
+            elif [[ "$found" != *"release not found"* ]]; then
+              echo "::error::Can't see if $version is published: $found"
+              exit 1
+            fi
           fi
           {
             echo "frontend=$(python3 pins.py frontend)"
@@ -233,11 +240,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $VERSION exists"
-            exit 0
+          if ! gh release view "pp-$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            upstream="$(cut -d. -f1-3 <<<"$VERSION")"
+            gh release create "pp-$VERSION" --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "$VERSION" --notes \
+              "Power Pilot Core $VERSION, based on Home Assistant Core [$upstream](https://github.com/home-assistant/core/releases/tag/$upstream). Not affiliated with or endorsed by the Open Home Foundation or Nabu Casa."
           fi
-          upstream="$(cut -d. -f1-3 <<<"$VERSION")"
-          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "$VERSION" --notes \
-            "Power Pilot Core $VERSION, based on Home Assistant Core [$upstream](https://github.com/home-assistant/core/releases/tag/$upstream). Not affiliated with or endorsed by the Open Home Foundation or Nabu Casa."
+          {
+            echo "Published. **Devices do not get $VERSION yet.** That is the next step, in"
+            echo "[power-pilot-version](https://github.com/$GITHUB_REPOSITORY_OWNER/power-pilot-version/actions):"
+            echo "**Release or update**, channel \`beta\`, part \`core\`, version \`$VERSION\`."
+            echo "A day later the same with channel \`stable\`."
+          } >>"$GITHUB_STEP_SUMMARY"

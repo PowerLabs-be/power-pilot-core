@@ -13,7 +13,10 @@ The workflow [Upstream](.github/workflows/upstream.yml) looks every day and open
 3. In [pins.json](pins.json), change `core` and `frontend`, and set `rebuild` to 0.
 4. Change the version in [NOTICE](NOTICE).
 5. Push to a branch and open a pull request. Every machine is built and tested.
-6. Merge, then push a tag with the version number, or start the workflow **Build** by hand. That publishes.
+6. Merge, then open **Actions > Build > Run workflow**. That publishes.
+7. **Devices do not get it yet.** In [power-pilot-version](https://github.com/PowerLabs-be/power-pilot-version), open **Actions > Release or update**, part `core`, and type the version. First channel `beta`, a day later `stable`.
+
+It also opens an issue when `power-pilot-frontend` has a newer build (`+pp2`) than the one in `pins.json`.
 
 If Home Assistant changed something the layer depends on, the build stops and says what:
 
@@ -25,7 +28,9 @@ If Home Assistant changed something the layer depends on, the build stops and sa
 | `gate: <file>:<line>: names the cloud service` | A new place in the code. Add an edit to `transform/apply.py` |
 | `gate: <file>: uses <name>, add it to the shim` | Another integration uses more of the cloud integration. Add it to `overlay/cloud` |
 
-To publish a changed layer on the same Home Assistant version, raise `rebuild`: 2026.12.3 becomes 2026.12.3.1. A published version tag never changes. When you forget it, the pull request fails.
+To publish a changed layer on the same Home Assistant version, raise `rebuild`: 2026.12.4 becomes 2026.12.4.1. A published version never changes. When you forget it, the pull request fails.
+
+Our releases on GitHub have the tag `pp-<version>`, and Build makes it. Never push a tag that is only a number: those are of Home Assistant, and a clone that knows its repository has them all.
 
 ## Our own fixes
 
@@ -52,7 +57,7 @@ A fix is one change to the code of Home Assistant, kept as one file in `fixes/`.
 ./fixes.sh save
 ```
 
-**Release it:** raise `rebuild` in `pins.json`, open a pull request, merge, and publish like any version.
+**Release it:** raise `rebuild` in `pins.json` and open a pull request. Then steps 6 and 7 above.
 
 **At an update of Home Assistant:** the daily issue says for each fix if it still fits. `./fixes.sh update` moves them to the new version, and drops those that Home Assistant took over. A `conflict` needs your eyes: solve it in `work/`.
 
@@ -123,6 +128,6 @@ tests/fixes/throwaway.sh raspberrypi5-64   # tries a fix that is thrown away
 
 - Make `power-pilot` the default branch. The daily check and publishing by hand only work there.
 - Switch on issues. Without them the daily check fails when there is a new release, and GitHub sends an email.
-- After the first publish, make the seven packages `<machine>-power-pilot-core` public. Devices download them without a login.
+- The seven packages `<machine>-power-pilot-core` are public. Keep it that way: devices download them without a login.
 - Switch off the workflows of Home Assistant that are still in the old branches.
 - No secrets are needed.

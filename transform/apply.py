@@ -306,7 +306,7 @@ def adapt_supervisor(tree: Tree) -> None:
         '        subdomain = "rc" if version.beta else "www"\n'
         '        return f"https://{subdomain}.home-assistant.io/latest-release-notes/"\n',
         "        return (\n"
-        '            f"https://github.com/PowerLabs-be/power-pilot-core/releases/tag/{version}"\n'
+        '            f"https://github.com/PowerLabs-be/power-pilot-core/releases/tag/pp-{version}"\n'
         "        )\n",
     )
     tree.sub(

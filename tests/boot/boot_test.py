@@ -514,7 +514,7 @@ def test_new_installation(world: World, checks: Checks, image: str) -> None:
         )
     checks.that(
         states["update.home_assistant_core_update"]["release_url"]
-        == "https://github.com/PowerLabs-be/power-pilot-core/releases/tag/2026.12.4",
+        == "https://github.com/PowerLabs-be/power-pilot-core/releases/tag/pp-2026.12.4.1",
         "release notes are ours",
     )
     hassio = [i for i in report["issues"] if i["domain"] == "hassio"]

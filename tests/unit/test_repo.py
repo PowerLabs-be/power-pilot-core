@@ -137,3 +137,6 @@ def test_forgotten_rebuild(tmp_path: Path) -> None:
     data = json.loads((here / "pins.json").read_text())
     (here / "pins.json").write_text(json.dumps(data | {"rebuild": 99}))
     assert "not published yet" in commit().stdout
+    # A tag of Home Assistant says nothing about us
+    assert "not published yet" in commit().stdout
+    run("git", "push", "origin", f"HEAD:refs/tags/pp-{version}")

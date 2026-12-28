@@ -44,6 +44,10 @@ jobs:
         run: |
           python3 -m pip install pytest==9.2.0
           python3 -m pytest -q tests/unit
+      - name: Check if our own fixes still fit
+        run: ./fixes.sh check
+      - name: Check if a change needs a new version number
+        run: ci/check_rebuild.sh
       - name: Read the pins and decide what this run does
         id: pins
         env:
@@ -72,6 +76,12 @@ jobs:
               exit 1
             fi
             publish=true
+          fi
+          # The last job makes the release, so all machines have this version
+          if [[ "$publish" == true ]] &&
+            gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::$version is published already. Raise \"rebuild\" in pins.json."
+            exit 1
           fi
           {
             echo "frontend=$(python3 pins.py frontend)"
@@ -158,6 +168,27 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 1
+
+  throwaway:
+    name: Try a throwaway fix
+    # Publishing does not wait for this. The jobs above test our real fixes, and
+    # without fixes an update can go out while this needs attention.
+    needs: [check, frontend]
+    runs-on: ${{ fromJSON(needs.check.outputs.matrix).include[0].runner }}
+    timeout-minutes: 45
+    env:
+      MACHINE: ${{ fromJSON(needs.check.outputs.matrix).include[0].machine }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: frontend
+          path: dist
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build and test an image with a throwaway fix and integration
+        run: tests/fixes/throwaway.sh "$MACHINE"
 
   publish:
     name: Publish ${{ matrix.machine }}

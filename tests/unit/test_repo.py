@@ -1,8 +1,11 @@
 """Agreements between the files of this repository."""
 
 import json
+import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 
 import pytest
 
@@ -85,3 +88,52 @@ def test_upstream(core: str, frontend: str, page: str, expected: tuple) -> None:
     text = check_upstream.describe(now, core, frontend, page)
     assert bool(text) is bool(expected)
     assert all(step in text for step in expected)
+
+
+def test_upstream_with_fixes() -> None:
+    """The issue says which of our own fixes need work."""
+    now = {"core": "1.0.0", "frontend": "1.0+pp1", "landingpage": "1.0.0"}
+    text = check_upstream.describe(now, "1.1.0", "1.0", "1.0.0", "conflict: 0001-x")
+    assert "`./fixes.sh update 1.1.0`" in text
+    assert "```\nconflict: 0001-x\n```" in text
+
+
+def test_forgotten_rebuild(tmp_path: Path) -> None:
+    """A published version never changes, a fix needs a new number."""
+    here = tmp_path / "here"
+    for file in ("ci/check_rebuild.sh", "pins.py", "pins.json"):
+        (here / file).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / file, here / file)
+    git = {**os.environ, "GIT_CONFIG_COUNT": "2"}
+    for index, key in enumerate(("user.name", "user.email")):
+        git |= {f"GIT_CONFIG_KEY_{index}": key, f"GIT_CONFIG_VALUE_{index}": "x"}
+
+    def run(*command: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            command, capture_output=True, check=False, cwd=here, env=git, text=True
+        )
+
+    def commit() -> subprocess.CompletedProcess:
+        run("git", "add", ".")
+        run("git", "commit", "-m", "x")
+        return run("ci/check_rebuild.sh")
+
+    run("git", "init")
+    run("git", "init", "--bare", "../origin")
+    run("git", "remote", "add", "origin", "../origin")
+    assert "not published yet" in commit().stdout
+
+    version = run("python3", "pins.py", "version").stdout.strip()
+    run("git", "push", "origin", f"HEAD:refs/tags/{version}")
+    (here / "README.md").write_text("x")
+    assert commit().returncode == 0
+
+    (here / "fixes").mkdir()
+    (here / "fixes/0001-x.patch").write_text("x")
+    result = commit()
+    assert result.returncode == 1
+    assert 'Raise "rebuild" in pins.json' in result.stdout
+
+    data = json.loads((here / "pins.json").read_text())
+    (here / "pins.json").write_text(json.dumps(data | {"rebuild": 99}))
+    assert "not published yet" in commit().stdout

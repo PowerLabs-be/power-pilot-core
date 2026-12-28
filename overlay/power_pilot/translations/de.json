@@ -1,0 +1,33 @@
+{
+  "title": "Power Pilot",
+  "config": {
+    "abort": {
+      "account_link_ended": "Dieses Konto war über einen Onlinedienst verknüpft, der nicht zu Power Pilot gehört. Die Verknüpfung ist beendet und kann so nicht erneuert werden.\n\nUm diese Integration weiter zu verwenden, füge zuerst deine eigenen Zugangsdaten unter [OAuth-Anmeldedaten](/config/application_credentials) hinzu. Melde dich danach erneut an.",
+      "account_link_only": "Bei dieser Integration ist die Anmeldung nur über einen Onlinedienst möglich, der nicht zu Power Pilot gehört. Sie kann deshalb nicht eingerichtet oder neu angemeldet werden."
+    }
+  },
+  "issues": {
+    "backup_location_removed": {
+      "title": "Ein Backup-Speicherort wurde entfernt",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Ein Backup-Speicherort wurde entfernt",
+            "description": "Deine automatischen Backups wurden auch an einem Online-Speicherort gespeichert, der nicht zu Power Pilot gehört. Dieser Speicherort wurde aus den [Backup-Einstellungen]({backup_settings}) entfernt. Deine anderen Speicherorte haben sich nicht geändert.\n\nÄltere Backups bleiben am Online-Speicherort. Lade die Backups, die du behalten möchtest, über dein dortiges Konto herunter, bevor du es kündigst.\n\nWähle **OK**, wenn du fertig bist."
+          }
+        }
+      }
+    },
+    "backup_moved_to_device": {
+      "title": "Automatische Backups werden jetzt auf diesem Gerät gespeichert",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Automatische Backups werden jetzt auf diesem Gerät gespeichert",
+            "description": "Deine automatischen Backups wurden an einem Online-Speicherort gespeichert, der nicht zu Power Pilot gehört. Ab jetzt werden sie nur auf diesem Gerät gespeichert.\n\nPrüfe zwei Dinge:\n\n- Füge in den [Backup-Einstellungen]({backup_settings}) einen Speicherort außerhalb dieses Geräts hinzu, zum Beispiel einen Netzwerkspeicher. Sonst sind deine Backups verloren, wenn dieses Gerät ausfällt.\n- Ältere Backups bleiben am Online-Speicherort. Lade die Backups, die du behalten möchtest, über dein dortiges Konto herunter, bevor du es kündigst.\n\nWähle **OK**, wenn du fertig bist."
+          }
+        }
+      }
+    }
+  }
+}

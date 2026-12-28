@@ -1,0 +1,33 @@
+{
+  "title": "Power Pilot",
+  "config": {
+    "abort": {
+      "account_link_ended": "Dit account was gekoppeld via een onlinedienst die geen deel uitmaakt van Power Pilot. De koppeling is verlopen en kan niet meer op die manier worden vernieuwd.\n\nWil je deze integratie blijven gebruiken, voeg dan eerst je eigen gegevens toe bij [Toegangsgegevens voor applicaties](/config/application_credentials). Meld je daarna opnieuw aan.",
+      "account_link_only": "Bij deze integratie kun je je alleen aanmelden via een onlinedienst die geen deel uitmaakt van Power Pilot. Je kunt ze daarom niet instellen en je er niet opnieuw bij aanmelden."
+    }
+  },
+  "issues": {
+    "backup_location_removed": {
+      "title": "Een back-uplocatie is verwijderd",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Een back-uplocatie is verwijderd",
+            "description": "Je automatische back-ups werden ook bewaard op een onlinelocatie die geen deel uitmaakt van Power Pilot. Die locatie is verwijderd uit de [back-upinstellingen]({backup_settings}). Je andere back-uplocaties zijn niet gewijzigd.\n\nOudere back-ups blijven op de onlinelocatie staan. Download de back-ups die je wilt bewaren via je account daar, voordat je dat account opzegt.\n\nKies **Verzend** als je klaar bent."
+          }
+        }
+      }
+    },
+    "backup_moved_to_device": {
+      "title": "Automatische back-ups worden nu op dit apparaat bewaard",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Automatische back-ups worden nu op dit apparaat bewaard",
+            "description": "Je automatische back-ups werden bewaard op een onlinelocatie die geen deel uitmaakt van Power Pilot. Vanaf nu worden ze alleen op dit apparaat bewaard.\n\nControleer twee dingen:\n\n- Voeg in de [back-upinstellingen]({backup_settings}) een locatie buiten dit apparaat toe, bijvoorbeeld netwerkopslag. Anders ben je je back-ups kwijt als dit apparaat defect raakt.\n- Oudere back-ups blijven op de onlinelocatie staan. Download de back-ups die je wilt bewaren via je account daar, voordat je dat account opzegt.\n\nKies **Verzend** als je klaar bent."
+          }
+        }
+      }
+    }
+  }
+}

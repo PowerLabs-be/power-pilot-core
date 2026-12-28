@@ -1,0 +1,33 @@
+{
+  "title": "Power Pilot",
+  "config": {
+    "abort": {
+      "account_link_ended": "Ce compte était lié par un service en ligne qui ne fait pas partie de Power Pilot. La liaison a pris fin et ne peut plus être renouvelée de cette manière.\n\nPour continuer à utiliser cette intégration, ajoutez d'abord vos propres identifiants sous [Informations d'identification de l'application](/config/application_credentials). Connectez-vous ensuite à nouveau.",
+      "account_link_only": "Cette intégration ne permet de se connecter que par un service en ligne qui ne fait pas partie de Power Pilot. Il n'est donc pas possible de la configurer ni de s'y reconnecter."
+    }
+  },
+  "issues": {
+    "backup_location_removed": {
+      "title": "Un emplacement de sauvegarde a été supprimé",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Un emplacement de sauvegarde a été supprimé",
+            "description": "Vos sauvegardes automatiques étaient aussi stockées à un emplacement en ligne qui ne fait pas partie de Power Pilot. Cet emplacement a été supprimé des [paramètres de sauvegarde]({backup_settings}). Vos autres emplacements n'ont pas changé.\n\nLes anciennes sauvegardes restent à l'emplacement en ligne. Téléchargez celles que vous voulez garder depuis votre compte avant de le fermer.\n\nSélectionnez **Valider** lorsque vous avez terminé."
+          }
+        }
+      }
+    },
+    "backup_moved_to_device": {
+      "title": "Les sauvegardes automatiques sont maintenant stockées sur cet appareil",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Les sauvegardes automatiques sont maintenant stockées sur cet appareil",
+            "description": "Vos sauvegardes automatiques étaient stockées à un emplacement en ligne qui ne fait pas partie de Power Pilot. Elles sont désormais stockées uniquement sur cet appareil.\n\nDeux points à vérifier :\n\n- Ajoutez un emplacement en dehors de cet appareil dans les [paramètres de sauvegarde]({backup_settings}), par exemple un stockage réseau. Sinon, vous perdez vos sauvegardes si cet appareil tombe en panne.\n- Les anciennes sauvegardes restent à l'emplacement en ligne. Téléchargez celles que vous voulez garder depuis votre compte avant de le fermer.\n\nSélectionnez **Valider** lorsque vous avez terminé."
+          }
+        }
+      }
+    }
+  }
+}

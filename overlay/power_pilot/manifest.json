@@ -1,0 +1,10 @@
+{
+  "domain": "power_pilot",
+  "name": "Power Pilot",
+  "codeowners": [],
+  "documentation": "https://github.com/PowerLabs-be/power-pilot-core",
+  "integration_type": "system",
+  "iot_class": "calculated",
+  "quality_scale": "internal",
+  "requirements": []
+}

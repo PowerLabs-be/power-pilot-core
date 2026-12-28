@@ -1,0 +1,33 @@
+{
+  "title": "Power Pilot",
+  "config": {
+    "abort": {
+      "account_link_ended": "This account was linked through an online service that is not part of Power Pilot. The link has ended and cannot be renewed that way.\n\nTo keep using this integration, first add your own credentials for it under [Application credentials](/config/application_credentials). Then sign in again.",
+      "account_link_only": "This integration can only sign in through an online service that is not part of Power Pilot, so it cannot be set up or signed in again."
+    }
+  },
+  "issues": {
+    "backup_location_removed": {
+      "title": "One backup location was removed",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "One backup location was removed",
+            "description": "Your automatic backups were also stored at an online location that is not part of Power Pilot. That location was removed from the [backup settings]({backup_settings}). Your other backup locations did not change.\n\nOlder backups stay at the online location. Download the ones you want to keep from your account there before you close that account.\n\nSelect **Submit** when you are done."
+          }
+        }
+      }
+    },
+    "backup_moved_to_device": {
+      "title": "Automatic backups are now stored on this device",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Automatic backups are now stored on this device",
+            "description": "Your automatic backups were stored at an online location that is not part of Power Pilot. From now on they are stored on this device only.\n\nTwo things to check:\n\n- Add a location outside this device in the [backup settings]({backup_settings}), for example network storage. Without it, you lose your backups when this device fails.\n- Older backups stay at the online location. Download the ones you want to keep from your account there before you close that account.\n\nSelect **Submit** when you are done."
+          }
+        }
+      }
+    }
+  }
+}

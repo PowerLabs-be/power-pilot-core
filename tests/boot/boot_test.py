@@ -292,6 +292,11 @@ def check_migrated(checks: Checks, report: dict) -> None:
         "cloud entities are gone",
     )
     pipelines = {p["name"]: p for p in report["pipelines"]["pipelines"]}
+    checks.that(
+        sorted(pipelines) == ["Home Assistant", "Power Pilot", "Power Pilot 1"],
+        "each voice assistant has its own name",
+        report["pipelines"],
+    )
     migrated = pipelines.get("Power Pilot", {})
     checks.that(
         migrated.get("id") == report["pipelines"]["preferred_pipeline"],
@@ -372,19 +377,33 @@ def test_migration(world: World, checks: Checks, image: str, official: str) -> N
         check_common(checks, report)
         check_migrated(checks, report)
         checks.that(
-            issue_ids(report) == {"backup_moved_to_device"},
-            "one notice, about the backups",
+            issue_ids(report)
+            == {"backup_moved_to_device", "voice_assistants_without_speech"},
+            "two notices, about the backups and the voice assistant",
             report["issues"],
+        )
+        notice = "voice_assistants_without_speech"
+        names = [
+            issue["translation_placeholders"]["assistants"]
+            for issue in report["issues"]
+            if issue["issue_id"] == notice
+        ]
+        key = f"component.power_pilot.issues.{notice}.fix_flow.step.confirm.description"
+        checks.that(
+            names == ["Power Pilot, Power Pilot 1"]
+            and "Pilot: {assistants}." in report["issue_texts"].get(key, ""),
+            "the notice names the voice assistants",
+            (names, report["issue_texts"]),
         )
         if boot == "first":
             check_sign_in(checks, world.probe("sign_in"))
         else:
-            result = world.probe("confirm_issue")
+            results = world.probe("confirm_issues")
             checks.that(
-                result["end"]["type"] == "create_entry"
+                [result["end"]["type"] for result in results] == ["create_entry"] * 2
                 and not issue_ids(world.probe("report")),
-                "the notice goes away when it is confirmed",
-                result,
+                "the notices go away when they are confirmed",
+                results,
             )
         log = world.stop_core()
         check_exceptions(checks, log)

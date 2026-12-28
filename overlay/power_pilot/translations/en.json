@@ -28,6 +28,17 @@
           }
         }
       }
+    },
+    "voice_assistants_without_speech": {
+      "title": "Your voice assistants need a new speech engine",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Your voice assistants need a new speech engine",
+            "description": "These voice assistants used an online speech service that is not part of Power Pilot: {assistants}.\n\nThey can no longer understand speech or answer out loud. Typing still works.\n\nOpen the [voice assistants]({voice_assistants}) and choose an engine for **Speech-to-text** and **Text-to-speech** in each of them. Nothing to choose? Then first install one, for example the apps Whisper (speech-to-text) and Piper (text-to-speech).\n\nSelect **Submit** when you are done."
+          }
+        }
+      }
     }
   }
 }

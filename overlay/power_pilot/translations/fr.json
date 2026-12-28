@@ -28,6 +28,17 @@
           }
         }
       }
+    },
+    "voice_assistants_without_speech": {
+      "title": "Vos assistants vocaux ont besoin d'un nouveau moteur vocal",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Vos assistants vocaux ont besoin d'un nouveau moteur vocal",
+            "description": "Ces assistants vocaux utilisaient un service vocal en ligne qui ne fait pas partie de Power Pilot : {assistants}.\n\nIls ne peuvent plus comprendre la parole ni répondre à voix haute. La saisie au clavier fonctionne toujours.\n\nOuvrez les [assistants vocaux]({voice_assistants}) et choisissez pour chacun un moteur de **Reconnaissance vocale (STT)** et de **Synthèse vocale (TTS)**. Aucun choix possible ? Installez-en d'abord un, par exemple les applications Whisper (reconnaissance vocale) et Piper (synthèse vocale).\n\nSélectionnez **Valider** lorsque vous avez terminé."
+          }
+        }
+      }
     }
   }
 }

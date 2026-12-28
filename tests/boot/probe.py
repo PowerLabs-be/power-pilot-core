@@ -256,15 +256,19 @@ async def sign_in(core: Core) -> dict:
     }
 
 
-async def confirm_issue(core: Core) -> dict:
-    """Confirm the repair notice about backups."""
-    start = await core.http(
-        "POST",
-        "/api/repairs/issues/fix",
-        {"handler": "power_pilot", "issue_id": "backup_moved_to_device"},
-    )
-    end = await core.http("POST", f"/api/repairs/issues/fix/{start['flow_id']}", {})
-    return {"start": start, "end": end}
+async def confirm_issues(core: Core) -> list[dict]:
+    """Confirm all our repair notices."""
+    results = []
+    for issue in (await core.ask("repairs/list_issues"))["issues"]:
+        if issue["domain"] == "power_pilot":
+            start = await core.http(
+                "POST",
+                "/api/repairs/issues/fix",
+                {"handler": "power_pilot", "issue_id": issue["issue_id"]},
+            )
+            flow = f"/api/repairs/issues/fix/{start['flow_id']}"
+            results.append({"start": start, "end": await core.http("POST", flow, {})})
+    return results
 
 
 async def supervisor(core: Core) -> dict:
@@ -282,7 +286,7 @@ async def supervisor(core: Core) -> dict:
 
 ACTIONS = {
     "back_up_to_cloud": back_up_to_cloud,
-    "confirm_issue": confirm_issue,
+    "confirm_issues": confirm_issues,
     "fill": fill,
     "onboard": onboard,
     "report": report,

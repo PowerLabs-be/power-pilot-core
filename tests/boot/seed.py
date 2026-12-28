@@ -117,8 +117,8 @@ def add_entities() -> None:
     )
 
 
-def add_pipeline() -> None:
-    """Add the voice assistant the cloud login made, and prefer it."""
+def add_pipelines() -> None:
+    """Add the voice assistant the cloud login made, prefer it, and add a second."""
     store = load("assist_pipeline.pipelines")
     items = store["data"]["items"]
     pipeline = deepcopy(items[0])
@@ -133,6 +133,14 @@ def add_pipeline() -> None:
         tts_voice="DenaNeural",
     )
     items.append(pipeline)
+    # The wizard for voice devices makes one for each language
+    items.append(
+        {
+            **pipeline,
+            "id": "01cloudpipeline00000000001",
+            "name": "Home Assistant Link 1",
+        }
+    )
     store["data"]["preferred_item"] = pipeline["id"]
     save("assist_pipeline.pipelines", store)
 
@@ -172,6 +180,6 @@ def add_cloud_files() -> None:
 if __name__ == "__main__":
     add_entries()
     add_entities()
-    add_pipeline()
+    add_pipelines()
     add_user()
     add_cloud_files()

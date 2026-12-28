@@ -9,9 +9,10 @@ import logging
 import re
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import restore_state
 from homeassistant.helpers.hassio import is_hassio
 from homeassistant.loader import IntegrationNotFound, async_get_integration
 
@@ -20,8 +21,7 @@ from .const import CLOUD_BACKUP_AGENT, CLOUD_DOMAIN, DOMAIN
 _LOGGER = logging.getLogger(__name__)
 
 # Names the cloud integration gave to entries, users and voice assistants
-_CLOUD_NAME = re.compile(r"Home Assistant (?:Cloud|Link)(?: \d+)?")
-_PIPELINE_NAME = "Power Pilot"
+_CLOUD_NAME = re.compile(r"Home Assistant (?:Cloud|Link)((?: \d+)?)")
 # The system user for images in dashboards. Core finds it by its ID
 _CONTENT_USER = ("Home Assistant Content", "Power Pilot Content")
 
@@ -40,6 +40,21 @@ async def async_migrate(hass: HomeAssistant) -> None:
             await step(hass)
         except Exception:
             _LOGGER.exception("Clean-up step %s failed", step.__name__)
+
+
+def _async_create_notice(hass: HomeAssistant, issue: str, **placeholders: str) -> None:
+    """Tell the user about a change, under Repairs."""
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue,
+        is_fixable=True,
+        # Survives a restart, until the user confirms it
+        is_persistent=True,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=issue,
+        translation_placeholders=placeholders,
+    )
 
 
 async def _async_stop_diagnostics(hass: HomeAssistant) -> None:
@@ -74,17 +89,7 @@ async def _async_migrate_backups(hass: HomeAssistant) -> None:
         issue = "backup_moved_to_device"
         local_agent = "hassio.local" if is_hassio(hass) else "backup.local"
         config.update(create_backup={"agent_ids": [local_agent]})
-    ir.async_create_issue(
-        hass,
-        DOMAIN,
-        issue,
-        is_fixable=True,
-        # Survives a restart, until the user confirms it
-        is_persistent=True,
-        severity=ir.IssueSeverity.WARNING,
-        translation_key=issue,
-        translation_placeholders={"backup_settings": "/config/backup/settings"},
-    )
+    _async_create_notice(hass, issue, backup_settings="/config/backup/settings")
 
 
 def _cloud_entities(hass: HomeAssistant) -> set[str]:
@@ -96,6 +101,23 @@ def _cloud_entities(hass: HomeAssistant) -> set[str]:
     }
 
 
+def _new_name(old: str, taken: set[str]) -> str:
+    """Return our name for a voice assistant of the cloud, never one in use.
+
+    An assistant that is called exactly "Home Assistant" keeps its name: it is
+    not of the cloud, and automations can choose it by that name.
+    """
+    if not (match := _CLOUD_NAME.fullmatch(old)):
+        return old
+    new = f"Power Pilot{match[1]}"
+    number = 0
+    while new in taken:
+        number += 1
+        new = f"Power Pilot {number}"
+    taken.add(new)
+    return new
+
+
 async def _async_migrate_voice_assistants(hass: HomeAssistant) -> None:
     """Take the cloud speech engines and names out of the voice assistants."""
     if "assist_pipeline" not in hass.config.components:
@@ -103,33 +125,67 @@ async def _async_migrate_voice_assistants(hass: HomeAssistant) -> None:
     from homeassistant.components import assist_pipeline
 
     engines = {CLOUD_DOMAIN, *_cloud_entities(hass)}
-    for pipeline in assist_pipeline.async_get_pipelines(hass):
+    pipelines = assist_pipeline.async_get_pipelines(hass)
+    taken = {pipeline.name for pipeline in pipelines}
+    renamed: dict[str, str] = {}
+    silent: list[str] = []
+    updates: list[tuple[assist_pipeline.Pipeline, dict[str, Any]]] = []
+    for pipeline in pipelines:
         changes: dict[str, Any] = {}
         if pipeline.stt_engine in engines:
             changes |= {"stt_engine": None, "stt_language": None}
         if pipeline.tts_engine in engines:
             changes |= {"tts_engine": None, "tts_language": None, "tts_voice": None}
+        name = _new_name(pipeline.name, taken)
+        if changes:
+            silent.append(name)
         if pipeline.conversation_engine in engines:
             changes["conversation_engine"] = "conversation.home_assistant"
-        satellites: list[str] = []
-        if _CLOUD_NAME.fullmatch(pipeline.name):
-            changes["name"] = _PIPELINE_NAME
-            # Voice satellites remember their assistant by name
-            satellites = [
-                state.entity_id
-                for state in hass.states.async_all("select")
-                if state.state == pipeline.name
-                and "preferred" in state.attributes.get("options", ())
-            ]
+        if name != pipeline.name:
+            changes["name"] = name
+            # The first one counts when two have the same name
+            renamed.setdefault(pipeline.name, name)
         if changes:
-            await assist_pipeline.async_update_pipeline(hass, pipeline, **changes)
-        if satellites:
-            await hass.services.async_call(
-                "select",
-                "select_option",
-                {"entity_id": satellites, "option": _PIPELINE_NAME},
-                blocking=True,
+            updates.append((pipeline, changes))
+
+    # Voice satellites remember their assistant by name, and go back to the
+    # preferred one as soon as that name is gone
+    restore = restore_state.async_get(hass)
+    satellites = [
+        (entity, renamed[entity.current_option])
+        for entity in restore.entities.values()
+        if isinstance(entity, assist_pipeline.AssistPipelineSelect)
+        and entity.current_option in renamed
+    ]
+    # A satellite that connects later reads its choice here
+    for stored in (
+        *restore.last_states_by_entity_id.values(),
+        *restore.last_states_by_entity_registry_id.values(),
+    ):
+        state = stored.state
+        if (
+            state.domain == "select"
+            and state.state in renamed
+            and assist_pipeline.OPTION_PREFERRED in state.attributes.get("options", ())
+        ):
+            stored.state = State(
+                state.entity_id, renamed[state.state], state.attributes
             )
+
+    for pipeline, changes in updates:
+        await assist_pipeline.async_update_pipeline(hass, pipeline, **changes)
+    if silent:
+        _async_create_notice(
+            hass,
+            "voice_assistants_without_speech",
+            assistants=", ".join(silent),
+            voice_assistants="/config/voice-assistants/assistants",
+        )
+    for entity, name in satellites:
+        await entity.async_select_option(name)
+    if renamed:
+        # Now, and not in 15 minutes: the power can go out before that
+        await restore.async_dump_states()
 
 
 async def _async_migrate_ai_tasks(hass: HomeAssistant) -> None:

@@ -28,6 +28,17 @@
           }
         }
       }
+    },
+    "voice_assistants_without_speech": {
+      "title": "Deine Sprachassistenten brauchen eine neue Sprach-Engine",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Deine Sprachassistenten brauchen eine neue Sprach-Engine",
+            "description": "Diese Sprachassistenten haben einen Online-Sprachdienst verwendet, der nicht zu Power Pilot gehört: {assistants}.\n\nSie können keine Sprache mehr verstehen oder laut antworten. Tippen funktioniert weiterhin.\n\nÖffne die [Sprachassistenten]({voice_assistants}) und wähle bei jedem eine Engine für **Sprache-zu-Text** und **Text-zu-Sprache**. Gibt es nichts zur Auswahl? Installiere zuerst eine, zum Beispiel die Apps Whisper (Sprache-zu-Text) und Piper (Text-zu-Sprache).\n\nWähle **OK**, wenn du fertig bist."
+          }
+        }
+      }
     }
   }
 }

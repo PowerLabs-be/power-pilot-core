@@ -28,6 +28,17 @@
           }
         }
       }
+    },
+    "voice_assistants_without_speech": {
+      "title": "Je spraakassistenten hebben een nieuwe spraakengine nodig",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Je spraakassistenten hebben een nieuwe spraakengine nodig",
+            "description": "Deze spraakassistenten gebruikten een online spraakdienst die geen deel uitmaakt van Power Pilot: {assistants}.\n\nZe kunnen geen spraak meer verstaan of hardop antwoorden. Typen werkt nog wel.\n\nOpen de [spraakassistenten]({voice_assistants}) en kies bij elk ervan een engine voor **Spraak-naar-tekst** en **Tekst-naar-spraak**. Valt er niets te kiezen? Installeer er dan eerst een, bijvoorbeeld de apps Whisper (spraak-naar-tekst) en Piper (tekst-naar-spraak).\n\nKies **Verzend** als je klaar bent."
+          }
+        }
+      }
     }
   }
 }

@@ -100,7 +100,7 @@ The first start on an existing installation does this, and later starts skip it:
 
 - Removes the cloud login, its entities and its system user. The files `.cloud/` and `.storage/cloud` stay, so going back is possible. They contain the login of that account.
 - Moves automatic backups from the cloud to the device, with one notice under Repairs.
-- Removes the cloud speech engines from voice assistants.
+- Removes the cloud speech engines from voice assistants, with one notice under Repairs. Those assistants get our name, such as "Power Pilot 1", and every satellite keeps its own. An automation that chooses one by its old name needs the new one.
 - Turns off the crash reports of the Supervisor.
 
 **Account links.** Some integrations, such as Netatmo and Spotify, may be linked through Home Assistant's account linking server. Those links keep refreshing. New links are not offered, and a link that ended explains what to do. To stop all contact with that server, set `KEEP_EXISTING_ACCOUNT_LINKS` in `overlay/power_pilot/const.py` to `False`.
@@ -108,6 +108,7 @@ The first start on an existing installation does this, and later starts skip it:
 ## Build and test on your computer
 
 You need Docker and Python. Put the two files of the frontend release in `dist/`, then:
+- A voice assistant that is called "Home Assistant" in an existing installation. That is a setting of the user, and automations can choose it by its name. New installations get "Power Pilot".
 
 ```bash
 ./build.sh raspberrypi5-64   # or generic-x86-64, see pins.json

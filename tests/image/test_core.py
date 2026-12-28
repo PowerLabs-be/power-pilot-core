@@ -22,6 +22,7 @@ from homeassistant.helpers import config_entry_oauth2_flow as oauth2
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 
+from homeassistant.util import dt as dt_util
 TOKEN = {"access_token": "old", "refresh_token": "r", "expires_at": 0}
 
 
@@ -201,29 +202,90 @@ async def test_backup_agents(start, agents, result, issue) -> None:
     assert issues == ({issue} if issue else set())
 
 
-async def test_voice_satellite_keeps_its_assistant(start) -> None:
-    """A satellite remembers its assistant by name, and the name changes."""
-    hass = await start({"assist_pipeline": {}, "select": {}})
-    from homeassistant.components import assist_pipeline
-    from homeassistant.components.assist_pipeline.select import AssistPipelineSelect
-
-    await assist_pipeline.async_create_default_pipeline(
-        hass, stt_engine_id="x", tts_engine_id="x", pipeline_name="x"
+async def test_voice_satellites_keep_their_assistant(start, tmp_path: Path) -> None:
+    """They remember it by name, so every new name is there only once."""
+    # This one is switched off during the start
+    late_state = {
+        "entity_id": "select.late",
+        "state": "Home Assistant Cloud 1",
+        "attributes": {"options": ["preferred", "Home Assistant Cloud 1"]},
+    }
+    last_seen = dt_util.utcnow().isoformat()
+    stored = [{"state": late_state, "extra_data": None, "last_seen": last_seen}]
+    hass = await start(
+        {"assist_pipeline": {}, "select": {}},
+        storage={"core.restore_state": (1, 1, stored)},
     )
+    from homeassistant.components import assist_pipeline
+
     (default,) = assist_pipeline.async_get_pipelines(hass)
-    store = hass.data[assist_pipeline.pipeline.KEY_ASSIST_PIPELINE].pipeline_store
+    await assist_pipeline.async_update_pipeline(hass, default, name="Home Assistant")
     data = default.to_json()
     data.pop("id")
-    await store.async_create_item({**data, "name": "Home Assistant Link"})
+    store = hass.data[assist_pipeline.pipeline.KEY_ASSIST_PIPELINE].pipeline_store
+    stt = {"stt_engine": "cloud", "stt_language": "nl"}
+    tts = {"tts_engine": "cloud", "tts_language": "nl"}
+    ids = {"default": default.id}
+    for key, name, engines in (
+        ("cloud", "Home Assistant Cloud", stt),
+        ("cloud 1", "Home Assistant Cloud 1", {}),
+        ("own", "Power Pilot 1", {}),
+        ("same name", "Home Assistant Cloud", tts),
+    ):
+        item = await store.async_create_item({**data, "name": name, **engines})
+        ids[key] = item.id
 
-    select = AssistPipelineSelect(hass, "test", "satellite")
-    await hass.data["entity_components"]["select"].async_add_entities([select])
-    await select.async_select_option("Home Assistant Link")
+    async def connect(name: str) -> assist_pipeline.AssistPipelineSelect:
+        select = assist_pipeline.AssistPipelineSelect(hass, "select", name)
+        select.entity_id = f"select.{name}"
+        await hass.data["entity_components"]["select"].async_add_entities([select])
+        return select
+
+    chosen = {
+        "kitchen": "Home Assistant Cloud",
+        "living": "Home Assistant Cloud 1",
+        "office": "Home Assistant",
+        "hall": "preferred",
+        "offline": "Home Assistant Cloud 1",
+    }
+    for name, option in chosen.items():
+        satellite = await connect(name)
+        await satellite.async_select_option(option)
+    satellite._attr_available = False
+    satellite.async_write_ha_state()
 
     await migration.async_migrate(hass)
-    names = [pipeline.name for pipeline in assist_pipeline.async_get_pipelines(hass)]
-    assert "Home Assistant Link" not in names
-    assert select.current_option == "Power Pilot"
+    names = {pipeline.id: pipeline.name for pipeline in store.async_items()}
+    assert {key: names[pipeline_id] for key, pipeline_id in ids.items()} == {
+        "default": "Home Assistant",
+        "cloud": "Power Pilot",
+        "cloud 1": "Power Pilot 2",
+        "own": "Power Pilot 1",
+        "same name": "Power Pilot 3",
+    }
+    saved = json.loads((tmp_path / ".storage/core.restore_state").read_text())["data"]
+    states = {item["state"]["entity_id"]: item["state"]["state"] for item in saved}
+    assert states["select.living"] == states["select.late"] == "Power Pilot 2"
+
+    satellite._attr_available = True
+    satellite.async_write_ha_state()
+    await connect("late")
+    assert {
+        name: assist_pipeline.select.get_chosen_pipeline(hass, "select", name)
+        for name in (*chosen, "late")
+    } == {
+        "kitchen": ids["cloud"],
+        "living": ids["cloud 1"],
+        "office": ids["default"],
+        "hall": None,
+        "offline": ids["cloud 1"],
+        "late": ids["cloud 1"],
+    }
+
+    issue = ir.async_get(hass).async_get_issue(
+        "power_pilot", "voice_assistants_without_speech"
+    )
+    assert issue.translation_placeholders["assistants"] == "Power Pilot, Power Pilot 3"
 
 
 async def test_a_failing_step_does_not_stop_the_others(start, caplog) -> None:

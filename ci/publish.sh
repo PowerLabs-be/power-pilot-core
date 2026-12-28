@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Push the tested image files of one machine to ghcr.io and sign them.
 #
-#   GH_TOKEN=... ci/publish.sh raspberrypi5-64 2026.12.3 <folder>
+#   GH_TOKEN=... ci/publish.sh raspberrypi5-64 2026.12.4 <folder>
 #
 # A version tag never changes: when it exists with other content, this stops.
 # Then raise "rebuild" in pins.json. The first boot page has one moving tag.
@@ -35,7 +35,14 @@ publish() { # <file> <tag>
     exit 1
   fi
   digest="$(skopeo manifest-digest <(skopeo inspect --raw "$source"))"
-  current="$(skopeo inspect --format '{{.Digest}}' "$target" 2>/dev/null || true)"
+  if ! current="$(skopeo inspect --format '{{.Digest}}' "$target" 2>&1)"; then
+    # Only a clear "not there" is a reason to push, a registry with a problem is not
+    if [[ "$current" != *"manifest unknown"* ]]; then
+      echo "::error::Can't see if ${image}:$2 exists: $current"
+      exit 1
+    fi
+    current=""
+  fi
   if [[ -n "$current" && "$current" != "$digest" && "$2" != landingpage ]]; then
     echo "::error::${image}:$2 exists with other content. Raise \"rebuild\" in pins.json."
     exit 1

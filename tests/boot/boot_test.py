@@ -327,6 +327,12 @@ def check_migrated(checks: Checks, report: dict) -> None:
         report["users"],
     )
     checks.that(
+        [u["name"] for u in report["users"] if "Content" in (u["name"] or "")]
+        == ["Power Pilot Content"],
+        "the system user for images has our name",
+        report["users"],
+    )
+    checks.that(
         report["history"][:5] == ["1", "2", "3", "4", "5"],
         "history is kept",
         report["history"],

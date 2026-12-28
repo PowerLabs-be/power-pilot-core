@@ -97,6 +97,7 @@ PYTHON_FILES = {
     "components/hassio/update.py": 3,
     "components/hassio/update_helper.py": 2,
     "components/homeassistant/logbook.py": 1,
+    "components/http/auth.py": 1,
     "components/llm/__init__.py": 1,
     "components/notify/__init__.py": 1,
     "components/recorder/migration.py": 1,

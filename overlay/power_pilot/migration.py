@@ -22,6 +22,8 @@ _LOGGER = logging.getLogger(__name__)
 # Names the cloud integration gave to entries, users and voice assistants
 _CLOUD_NAME = re.compile(r"Home Assistant (?:Cloud|Link)(?: \d+)?")
 _PIPELINE_NAME = "Power Pilot"
+# The system user for images in dashboards. Core finds it by its ID
+_CONTENT_USER = ("Home Assistant Content", "Power Pilot Content")
 
 
 async def async_migrate(hass: HomeAssistant) -> None:
@@ -32,6 +34,7 @@ async def async_migrate(hass: HomeAssistant) -> None:
         _async_migrate_voice_assistants,
         _async_migrate_ai_tasks,
         _async_remove_cloud,
+        _async_rename_content_user,
     ):
         try:
             await step(hass)
@@ -172,3 +175,11 @@ async def _async_remove_cloud(hass: HomeAssistant) -> None:
     for domain, issue_id in list(ir.async_get(hass).issues):
         if domain == CLOUD_DOMAIN:
             ir.async_delete_issue(hass, domain, issue_id)
+
+
+async def _async_rename_content_user(hass: HomeAssistant) -> None:
+    """Rename the system user that is visible in the list of users."""
+    old, new = _CONTENT_USER
+    for user in await hass.auth.async_get_users():
+        if user.system_generated and user.name == old:
+            await hass.auth.async_update_user(user, name=new)

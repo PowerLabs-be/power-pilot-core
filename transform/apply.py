@@ -18,6 +18,19 @@ sys.path.insert(0, str(Path(__file__).parent))
 import fixes
 import names
 
+# Other parts of an integration that Core reads from homeassistant/generated
+GENERATED = {
+    "application_credentials",
+    "bluetooth",
+    "dhcp",
+    "homekit",
+    "lorawan",
+    "mqtt",
+    "ssdp",
+    "usb",
+    "zeroconf",
+}
+
 
 class AnchorError(Exception):
     """An edit no longer matches the upstream source."""
@@ -73,6 +86,49 @@ def apply_overlay(tree: Tree) -> None:
             components / source.name,
             ignore=shutil.ignore_patterns("__pycache__"),
         )
+
+
+def offer_integrations(tree: Tree) -> None:
+    """Show our own integrations in "Add integration".
+
+    Core reads those from files that Home Assistant generates from its source.
+    """
+    file = tree.package / "generated/integrations.json"
+    data = json.loads(file.read_text("utf-8"))
+    for source in fixes.OVERLAYS:
+        manifest = json.loads((source / "manifest.json").read_text("utf-8"))
+        if not manifest.get("config_flow"):
+            continue
+        domain = manifest["domain"]
+        files = {file.stem for file in source.glob("application_credentials.py")}
+        if missing := GENERATED & (manifest.keys() | files):
+            raise AnchorError(
+                f"overlay/{domain}: {', '.join(sorted(missing))} has no "
+                "effect yet, add it to homeassistant/generated with an edit in apply.py"
+            )
+        # The source of Home Assistant has strings.json, the image does not use it
+        if "[%key:" in (source / "translations/en.json").read_text("utf-8"):
+            raise AnchorError(f"overlay/{domain}: write out the [%key:...%] in en.json")
+        kind = (
+            "helper" if manifest.get("integration_type") == "helper" else "integration"
+        )
+        tree.after(
+            "generated/config_flows.py", f'    "{kind}": [\n', f'        "{domain}",\n'
+        )
+        data[kind][domain] = {"integration_type": "hub"} | {
+            key: manifest[key]
+            for key in (
+                "name",
+                "integration_type",
+                "categories",
+                "connectivity",
+                "config_flow",
+                "iot_class",
+                "single_config_entry",
+            )
+            if key in manifest
+        }
+    file.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 def remove_cloud(tree: Tree) -> None:
@@ -330,6 +386,7 @@ def main(root: str, pins: str, version: str) -> None:
     tree = Tree(Path(root))
     set_version(tree, json.loads(Path(pins).read_text())["core"], version)
     apply_overlay(tree)
+    offer_integrations(tree)
     try:
         remove_cloud(tree)
         keep_account_links(tree)

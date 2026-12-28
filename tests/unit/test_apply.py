@@ -1,10 +1,12 @@
 """The edits stop when Home Assistant changes the text they need."""
 
+import json
 from pathlib import Path
 
 import pytest
 
 import apply
+import fixes
 
 
 @pytest.fixture
@@ -61,3 +63,64 @@ def test_version_of_another_core(tree: apply.Tree, version: str) -> None:
     """The version must belong to the pinned Core."""
     with pytest.raises(apply.AnchorError, match="does not belong"):
         apply.set_version(tree, "2026.12.3", version)
+
+
+@pytest.fixture
+def overlay(tree: apply.Tree, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
+    """Return the manifest of an integration of our own."""
+    folder = tmp_path / "overlay/ems"
+    (folder / "translations").mkdir(parents=True)
+    (folder / "translations/en.json").write_text("{}")
+    (tree.package / "generated").mkdir()
+    flows = tree.package / "generated/config_flows.py"
+    flows.write_text(
+        'FLOWS = {\n    "helper": [\n    ],\n    "integration": [\n    ],\n}\n'
+    )
+    names = tree.package / "generated/integrations.json"
+    names.write_text('{"integration": {}, "helper": {}, "translated_name": []}')
+    monkeypatch.setattr(fixes, "OVERLAYS", [folder])
+    return {"domain": "ems", "name": "EMS", "config_flow": True, "codeowners": []}
+
+
+def offer(tree: apply.Tree, manifest: dict) -> tuple[str, dict]:
+    """Write the manifest, return the lists that Core reads."""
+    (fixes.OVERLAYS[0] / "manifest.json").write_text(json.dumps(manifest))
+    apply.offer_integrations(tree)
+    generated = tree.package / "generated"
+    flows = (generated / "config_flows.py").read_text()
+    return flows, json.loads((generated / "integrations.json").read_text())
+
+
+@pytest.mark.parametrize("kind", ["helper", "integration"])
+def test_own_integration(tree: apply.Tree, overlay: dict, kind: str) -> None:
+    """It gets into both lists of Core."""
+    if kind == "helper":
+        overlay["integration_type"] = "helper"
+    flows, integrations = offer(tree, overlay)
+    assert f'"{kind}": [\n        "ems",\n    ]' in flows
+    assert integrations[kind]["ems"] == {
+        "name": "EMS",
+        "config_flow": True,
+        "integration_type": overlay.get("integration_type", "hub"),
+    }
+
+
+def test_own_integration_without_config_flow(tree: apply.Tree, overlay: dict) -> None:
+    """It cannot be added, so it is not in the lists."""
+    flows, integrations = offer(tree, overlay | {"config_flow": False})
+    assert "ems" not in flows
+    assert not integrations["integration"]
+
+
+def test_own_integration_with_discovery(tree: apply.Tree, overlay: dict) -> None:
+    """Core reads that from files that we do not write, so it would not work."""
+    with pytest.raises(apply.AnchorError, match="ems: zeroconf has no effect"):
+        offer(tree, overlay | {"zeroconf": ["_ems._tcp.local."]})
+
+
+def test_own_integration_with_reference(tree: apply.Tree, overlay: dict) -> None:
+    """Only Home Assistant's own build fills in references."""
+    file = fixes.OVERLAYS[0] / "translations/en.json"
+    file.write_text('{"title": "[%key:common::x%]"}')
+    with pytest.raises(apply.AnchorError, match="ems: write out"):
+        offer(tree, overlay)

@@ -1,0 +1,268 @@
+"""Cases the boot test does not cover, run inside the finished image."""
+
+import json
+from pathlib import Path
+import time
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+import aiohttp
+import pytest
+
+from homeassistant.components import cloud
+from homeassistant.components.power_pilot import account_link, migration
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import (
+    OAuth2TokenRequestConnectionError,
+    OAuth2TokenRequestReauthError,
+    UnknownImplementationError,
+)
+from homeassistant.helpers import config_entry_oauth2_flow as oauth2
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.setup import async_setup_component
+
+TOKEN = {"access_token": "old", "refresh_token": "r", "expires_at": 0}
+
+
+def add_linked_entry(hass: HomeAssistant, domain: str, title: str) -> ConfigEntry:
+    """Add a linked account without setting it up."""
+    entry = ConfigEntry(
+        data={"auth_implementation": "cloud", "token": TOKEN},
+        discovery_keys={},
+        domain=domain,
+        minor_version=1,
+        options={},
+        source="user",
+        subentries_data=None,
+        title=title,
+        unique_id=None,
+        version=1,
+    )
+    hass.config_entries._entries[entry.entry_id] = entry
+    return entry
+
+
+async def test_shim_never_loads(start) -> None:
+    """The domain is not set up, not even when someone asks for it."""
+    hass = await start({"cloud": {"mode": "production"}})
+    assert "cloud" not in hass.config.components
+    assert not await async_setup_component(hass, "cloud", {})
+    assert "cloud" not in hass.config.components
+
+
+async def test_custom_integration_that_depends_on_cloud(start, tmp_path: Path) -> None:
+    """It loads, and still does not bring the cloud back."""
+    folder = tmp_path / "custom_components/needs_cloud"
+    folder.mkdir(parents=True)
+    (folder / "manifest.json").write_text(
+        json.dumps(
+            {
+                "domain": "needs_cloud",
+                "name": "Needs cloud",
+                "version": "1.0.0",
+                "dependencies": ["cloud"],
+                "codeowners": [],
+                "documentation": "https://example.com",
+                "requirements": [],
+            }
+        )
+    )
+    (folder / "__init__.py").write_text(
+        "from homeassistant.components import cloud\n"
+        "async def async_setup(hass, config):\n"
+        "    return not cloud.async_is_logged_in(hass)\n"
+    )
+    hass = await start({"needs_cloud": {}})
+    assert "needs_cloud" in hass.config.components
+    assert "cloud" not in hass.config.components
+
+
+async def test_shim_calls(start) -> None:
+    """Everything answers that there is no cloud."""
+    hass = await start()
+    assert not cloud.async_active_subscription(hass)
+    assert not cloud.async_is_connected(hass)
+    for create in (cloud.async_create_cloudhook, cloud.async_get_or_create_cloudhook):
+        with pytest.raises(cloud.CloudNotConnected):
+            await create(hass, "id")
+    with pytest.raises(cloud.CloudNotAvailable):
+        cloud.async_remote_ui_url(hass)
+    await cloud.async_delete_cloudhook(hass, "id")
+    cloud.async_listen_connection_change(hass, lambda _: None)()
+
+
+async def test_link_is_only_for_its_own_entries(start) -> None:
+    """A link refreshes its entry, and no sign-in flow can use it."""
+    hass = await start()
+    entry = add_linked_entry(hass, "spotify", "Listener")
+    implementation = await oauth2.async_get_config_entry_implementation(hass, entry)
+    assert isinstance(implementation, account_link.ExistingLinkImplementation)
+    assert await oauth2.async_get_implementations(hass, "spotify") == {}
+    assert await account_link._async_provide_implementation(hass, "netatmo") == []
+
+
+async def test_links_can_be_switched_off(start) -> None:
+    """Without the provider the entry asks to sign in, and explains why."""
+    with patch.object(account_link, "KEEP_EXISTING_ACCOUNT_LINKS", False):
+        hass = await start()
+    entry = add_linked_entry(hass, "spotify", "Listener")
+    with pytest.raises(UnknownImplementationError):
+        await oauth2.async_get_config_entry_implementation(hass, entry)
+    flow = SimpleNamespace(context={"entry_id": entry.entry_id})
+    reason = await account_link.async_get_abort_reason(hass, flow, "spotify")
+    assert reason == "account_link_ended"
+
+
+@pytest.mark.parametrize("domain", ["august", "watts", "yale"])
+async def test_link_only_integrations(start, domain: str) -> None:
+    """These have no other way to sign in."""
+    hass = await start()
+    flow = SimpleNamespace(context={})
+    reason = await account_link.async_get_abort_reason(hass, flow, domain)
+    assert reason == "account_link_only"
+    assert await account_link.async_get_abort_reason(hass, flow, "spotify") is None
+
+
+async def test_refresh_errors(start) -> None:
+    """A server that is down is retried, a refused token needs a sign-in."""
+    hass = await start()
+    link = account_link.ExistingLinkImplementation(hass, "spotify")
+    with patch.object(account_link, "async_get_clientsession") as session:
+        session.return_value.post = AsyncMock(side_effect=TimeoutError)
+        with pytest.raises(OAuth2TokenRequestConnectionError):
+            await link.async_refresh_token(TOKEN)
+
+        response = SimpleNamespace(
+            raise_for_status=lambda: (_ for _ in ()).throw(
+                aiohttp.ClientResponseError(
+                    SimpleNamespace(real_url="x"), (), status=400
+                )
+            )
+        )
+        session.return_value.post = AsyncMock(return_value=response)
+        with pytest.raises(OAuth2TokenRequestReauthError):
+            await link.async_refresh_token(TOKEN)
+
+        response = SimpleNamespace(
+            raise_for_status=lambda: None,
+            json=AsyncMock(return_value={"access_token": "new", "expires_in": "60"}),
+        )
+        session.return_value.post = AsyncMock(return_value=response)
+        token = await link.async_refresh_token(TOKEN)
+    assert token["access_token"] == "new"
+    assert token["refresh_token"] == "r"
+    assert token["expires_at"] > time.time()
+
+
+def backup_storage(*agents: str) -> dict:
+    """Return the stored settings of automatic backups."""
+    config = {
+        "agents": {"cloud.cloud": {"protected": True, "retention": None}},
+        "automatic_backups_configured": True,
+        "create_backup": {
+            "agent_ids": list(agents),
+            "include_addons": None,
+            "include_all_addons": False,
+            "include_database": True,
+            "include_folders": None,
+            "name": None,
+            "password": "x",
+        },
+        "last_attempted_automatic_backup": None,
+        "last_completed_automatic_backup": None,
+        "retention": {"copies": 3, "days": None},
+        "schedule": {"days": [], "recurrence": "never", "state": "never", "time": None},
+    }
+    return {"backup": (1, 7, {"backups": [], "config": config})}
+
+
+@pytest.mark.parametrize(
+    ("agents", "result", "issue"),
+    [
+        (["cloud.cloud"], ["backup.local"], "backup_moved_to_device"),
+        (["cloud.cloud", "nas.x"], ["nas.x"], "backup_location_removed"),
+        (["backup.local"], ["backup.local"], None),
+    ],
+)
+async def test_backup_agents(start, agents, result, issue) -> None:
+    """Other locations stay, and the notice fits the change."""
+    hass = await start(storage=backup_storage(*agents))
+    from homeassistant.components.backup import async_get_manager
+
+    config = async_get_manager(hass).config.data
+    assert config.create_backup.agent_ids == result
+    assert "cloud.cloud" not in config.agents
+    issues = {
+        issue_id
+        for domain, issue_id in ir.async_get(hass).issues
+        if domain in ("backup", "power_pilot") and "nas.x" not in issue_id
+    }
+    assert issues == ({issue} if issue else set())
+
+
+async def test_voice_satellite_keeps_its_assistant(start) -> None:
+    """A satellite remembers its assistant by name, and the name changes."""
+    hass = await start({"assist_pipeline": {}, "select": {}})
+    from homeassistant.components import assist_pipeline
+    from homeassistant.components.assist_pipeline.select import AssistPipelineSelect
+
+    await assist_pipeline.async_create_default_pipeline(
+        hass, stt_engine_id="x", tts_engine_id="x", pipeline_name="x"
+    )
+    (default,) = assist_pipeline.async_get_pipelines(hass)
+    store = hass.data[assist_pipeline.pipeline.KEY_ASSIST_PIPELINE].pipeline_store
+    data = default.to_json()
+    data.pop("id")
+    await store.async_create_item({**data, "name": "Home Assistant Link"})
+
+    select = AssistPipelineSelect(hass, "test", "satellite")
+    await hass.data["entity_components"]["select"].async_add_entities([select])
+    await select.async_select_option("Home Assistant Link")
+
+    await migration.async_migrate(hass)
+    names = [pipeline.name for pipeline in assist_pipeline.async_get_pipelines(hass)]
+    assert "Home Assistant Link" not in names
+    assert select.current_option == "Power Pilot"
+
+
+async def test_a_failing_step_does_not_stop_the_others(start, caplog) -> None:
+    """The clean-up goes on and the start does not fail."""
+    hass = await start()
+    broken = AsyncMock(side_effect=ValueError)
+    remove = AsyncMock()
+    with (
+        patch.object(migration, "_async_migrate_backups", broken),
+        patch.object(migration, "_async_remove_cloud", remove),
+    ):
+        await migration.async_migrate(hass)
+    remove.assert_awaited_once()
+    assert "Clean-up step" in caplog.text
+
+
+async def test_analytics_are_never_sent(start) -> None:
+    """Also not when an existing installation agreed to it."""
+    hass = await start(
+        storage={
+            "core.analytics": (
+                1,
+                1,
+                {
+                    "onboarded": True,
+                    "preferences": {"base": True, "usage": True, "snapshots": True},
+                    "uuid": "x",
+                },
+            )
+        }
+    )
+    from homeassistant.components.analytics import DATA_COMPONENT
+
+    analytics = hass.data[DATA_COMPONENT]
+    assert analytics.preferences["base"]
+    with patch.object(analytics, "_session", create=True) as session:
+        await analytics.async_schedule()
+        await analytics.send_analytics()
+        await analytics.send_snapshot()
+    session.post.assert_not_called()
+    assert analytics._basic_scheduled is None
+    assert analytics._snapshot_scheduled is None

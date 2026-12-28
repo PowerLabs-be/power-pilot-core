@@ -1,0 +1,131 @@
+"""Our own fixes reach the image, or the build stops."""
+
+import json
+from pathlib import Path
+import subprocess
+
+import pytest
+
+import fixes
+
+
+@pytest.fixture
+def tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Return the tree of an image with one integration, and no fixes."""
+    hue = tmp_path / "homeassistant/components/hue"
+    (hue / "translations").mkdir(parents=True)
+    (hue / "light.py").write_text("one\ntwo\n")
+    write(tmp_path / "homeassistant/strings.json", {"common": {"on": "On"}})
+    write(hue / "strings.json", {"a": "[%key:common::on%]", "b": "Old", "c": "Same"})
+    # Home Assistant already improved the text of "c" in the image
+    write(hue / "translations/en.json", {"a": "On", "b": "Old", "c": "Better"})
+    write(hue / "translations/nl.json", {"a": "Aan", "b": "Oud", "c": "Beter"})
+    (tmp_path / "requirements_all.txt").write_text("aiohue==1\n")
+    monkeypatch.setattr(fixes, "FIXES", tmp_path / "fixes")
+    fixes.FIXES.mkdir()
+    return tmp_path
+
+
+def write(file: Path, data: dict) -> None:
+    """Write JSON."""
+    file.write_text(json.dumps(data, indent=2) + "\n")
+
+
+def read(tree: Path, language: str) -> dict:
+    """Read a translation."""
+    file = tree / f"homeassistant/components/hue/translations/{language}.json"
+    return json.loads(file.read_text())
+
+
+def add_fix(tree: Path, **changes: str) -> Path:
+    """Write a fix that gives files another content."""
+    old = tree / "old"
+    new = tree / "new"
+    for file, content in changes.items():
+        for folder in (old, new):
+            (folder / file).parent.mkdir(parents=True, exist_ok=True)
+        if (tree / file).exists():
+            (old / file).write_text((tree / file).read_text())
+        (new / file).write_text(content)
+    diff = subprocess.run(
+        ["git", "diff", "--no-index", "--no-prefix", "old", "new"],
+        capture_output=True,
+        cwd=tree,
+        check=False,
+        text=True,
+    ).stdout
+    fix = fixes.FIXES / "0001-test.patch"
+    fix.write_text(diff.replace(" old/", " a/").replace(" new/", " b/"))
+    return fix
+
+
+LIGHT = "homeassistant/components/hue/light.py"
+STRINGS = "homeassistant/components/hue/strings.json"
+
+
+def test_tests_are_left_out(tree: Path) -> None:
+    """The image has no tests, the rest is applied."""
+    fix = add_fix(tree, **{LIGHT: "one\n2\n", "tests/components/hue/test_x.py": "x\n"})
+    assert fixes.apply_fix(tree, fix) == [LIGHT]
+    assert (tree / LIGHT).read_text() == "one\n2\n"
+    assert not (tree / "tests").exists()
+
+
+@pytest.mark.parametrize(
+    ("file", "message"),
+    [
+        ("tests/components/hue/test_x.py", "changes nothing in the image"),
+        # Replaced by overlay/cloud
+        ("homeassistant/components/cloud/const.py", "changes nothing in the image"),
+        ("rootfs/etc/x", "changes rootfs/etc/x, which a fix cannot do"),
+    ],
+)
+def test_fix_without_effect(tree: Path, file: str, message: str) -> None:
+    """A fix that would do nothing stops the build."""
+    with pytest.raises(fixes.FixError, match=message):
+        fixes.apply_fix(tree, add_fix(tree, **{file: "x\n"}))
+
+
+def test_fix_does_not_fit(tree: Path) -> None:
+    """The text around the change must be the same."""
+    fix = add_fix(tree, **{LIGHT: "one\n2\n"})
+    (tree / LIGHT).write_text("1\ntwo\n")
+    with pytest.raises(fixes.FixError, match="does not fit"):
+        fixes.apply_fix(tree, fix)
+
+
+def test_changed_text(tree: Path) -> None:
+    """Users see the new text, and not a translation of the old one."""
+    package = tree / "homeassistant"
+    before = fixes.english_texts(package)
+    write(package / "strings.json", {"common": {"on": "Switched on"}})
+    # The new text of "c" is what the image has already
+    texts = {"a": "[%key:common::on%]", "b": "Old", "c": "Better", "d": {"e.f": "New"}}
+    write(tree / STRINGS, texts)
+    fixes.update_texts(package, before, fixes.english_texts(package))
+    assert read(tree, "en") == {
+        "a": "Switched on",
+        "b": "Old",
+        "c": "Better",
+        "d": {"e.f": "New"},
+    }
+    assert read(tree, "nl") == {"b": "Oud", "c": "Beter"}
+
+
+def test_reference_to_nothing(tree: Path) -> None:
+    """A wrong reference would show its code to users."""
+    write(tree / STRINGS, {"a": "[%key:common::off%]"})
+    with pytest.raises(fixes.FixError, match="common::off"):
+        fixes.english_texts(tree / "homeassistant")
+
+
+def test_changed_by(tree: Path) -> None:
+    """An error in a file that we changed ourselves says so."""
+    add_fix(tree, **{LIGHT: "one\n", STRINGS: "{}\n"})
+    for message in (
+        "components/hue/light.py: expected 1x",
+        "components/hue/light.py:12: names the cloud service",
+        "components/hue/translations/nl.json: a still has the old name",
+    ):
+        assert fixes.changed_by(message) == "0001-test.patch"
+    assert fixes.changed_by("components/hue/sensor.py: expected 1x") is None

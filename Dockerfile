@@ -4,7 +4,15 @@
 # Input next to this file: dist/home_assistant_frontend-<version>-py3-none-any.whl
 # Use build.sh, it fills in the arguments from pins.json.
 ARG BUILD_FROM
-FROM ${BUILD_FROM} AS core
+FROM ${BUILD_FROM} AS fixed
+
+# Our own fixes to the code of Home Assistant. Nothing happens without fixes.
+RUN --mount=type=bind,target=/tmp/power-pilot \
+    PYTHONDONTWRITEBYTECODE=1 python3 -uP /tmp/power-pilot/transform/fixes.py \
+        /usr/src/homeassistant
+
+
+FROM fixed AS core
 
 ARG BUILD_VERSION
 # Empty for every real build. "--skip-frontend-names" allows a test build with

@@ -16,6 +16,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import fixes
 import names
 
 # Files that may name the maker of the hardware (and link to its support pages),
@@ -227,7 +228,9 @@ def main(root: str, pins_file: str, *options: str) -> int:
     if "--without-frontend" not in options:
         findings += check_frontend(pins, "--skip-frontend-names" in options)
     for finding in findings:
-        print(f"gate: {finding}", file=sys.stderr)
+        fix = fixes.changed_by(finding)
+        ours = f" (changed by our own fix {fix})" if fix else ""
+        print(f"gate: {finding}{ours}", file=sys.stderr)
     print(f"gate: {len(findings)} findings")
     return 1 if findings else 0
 

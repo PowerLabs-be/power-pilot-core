@@ -1,6 +1,7 @@
 *
 !dist/*.whl
 !dist/*.tar.gz
+!fixes/*.patch
 !overlay
 !transform
 !tests/image

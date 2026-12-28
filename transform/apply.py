@@ -15,9 +15,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import fixes
 import names
-
-OVERLAY = Path(__file__).parent.parent / "overlay"
 
 
 class AnchorError(Exception):
@@ -68,7 +67,7 @@ def apply_overlay(tree: Tree) -> None:
     """Replace the cloud integration by the shim and add our integration."""
     components = tree.package / "components"
     shutil.rmtree(components / "cloud")
-    for source in sorted(OVERLAY.iterdir()):
+    for source in fixes.OVERLAYS:
         shutil.copytree(
             source,
             components / source.name,
@@ -331,13 +330,20 @@ def main(root: str, pins: str, version: str) -> None:
     tree = Tree(Path(root))
     set_version(tree, json.loads(Path(pins).read_text())["core"], version)
     apply_overlay(tree)
-    remove_cloud(tree)
-    keep_account_links(tree)
-    stop_analytics(tree)
-    adapt_supervisor(tree)
-    adapt_names(tree)
-    for line in names.apply(tree.package):
-        print(line)
+    try:
+        remove_cloud(tree)
+        keep_account_links(tree)
+        stop_analytics(tree)
+        adapt_supervisor(tree)
+        adapt_names(tree)
+        for line in names.apply(tree.package):
+            print(line)
+    except (AnchorError, names.NameRuleError) as err:
+        if fix := fixes.changed_by(str(err)):
+            err.add_note(f"Our own fix {fix} changes this file, look there first")
+        else:
+            err.add_note("No fix of ours changes this file, so Home Assistant did")
+        raise
 
 
 if __name__ == "__main__":

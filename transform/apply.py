@@ -94,7 +94,10 @@ def remove_cloud(tree: Tree) -> None:
         '        return self.manifest.get("dependencies", [])\n',
         "        # Power Pilot: the cloud integration is an inert shim, see\n"
         "        # components/cloud. Importing it is enough, never set it up.\n"
-        '        return [d for d in self.manifest.get("dependencies", []) if d != "cloud"]\n',
+        '        dependencies = self.manifest.get("dependencies", [])\n'
+        '        if "cloud" in dependencies:\n'
+        '            return [domain for domain in dependencies if domain != "cloud"]\n'
+        "        return dependencies\n",
     )
     tree.sub(
         "bootstrap.py",

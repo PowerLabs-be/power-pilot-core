@@ -229,6 +229,21 @@ def rename_integrations(package: Path) -> str:
     return f"integration names: {changed}"
 
 
+def rename_services(package: Path) -> str:
+    """Rename in the fields of actions.
+
+    This is more than text: the network storage action selects its devices by
+    their model, which is a name that changes in Python.
+    """
+    changed = 0
+    for file in sorted((package / "components").glob("*/services.yaml")):
+        before = file.read_text("utf-8")
+        if (after := rule.brand(before)) != before:
+            file.write_text(after, encoding="utf-8")
+            changed += 1
+    return f"services: {changed} files"
+
+
 def user_strings(tree: ast.Module) -> Iterator[ast.Constant]:
     """Yield the strings of a module, without docstrings and log messages."""
     ignore: set[int] = set()
@@ -296,4 +311,5 @@ def apply(package: Path) -> Iterator[str]:
     """Apply everything, yield a summary."""
     yield rename_translations(package)
     yield rename_integrations(package)
+    yield rename_services(package)
     yield rename_python(package)

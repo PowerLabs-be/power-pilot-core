@@ -240,6 +240,17 @@ async def test_a_failing_step_does_not_stop_the_others(start, caplog) -> None:
     assert "Clean-up step" in caplog.text
 
 
+async def test_network_storage_action_finds_its_devices() -> None:
+    """The action selects devices by a model that we renamed."""
+    from homeassistant.components import hassio
+    from homeassistant.components.hassio.const import SupervisorEntityModel
+    from homeassistant.util.yaml import load_yaml
+
+    services = load_yaml(str(Path(hassio.__file__).parent / "services.yaml"))
+    text = json.dumps(services["mount_reload"])
+    assert f'"model": "{SupervisorEntityModel.MOUNT}"' in text
+
+
 async def test_analytics_are_never_sent(start) -> None:
     """Also not when an existing installation agreed to it."""
     hass = await start(

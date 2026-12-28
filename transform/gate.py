@@ -114,6 +114,8 @@ def check_other_files(package: Path) -> Iterator[str]:
         text = path.read_text("utf-8")
         if names.rule.names_cloud_service(text) or _HOST.search(text):
             yield f"{file}: names the cloud service"
+        if path.name == "services.yaml" and names.rule.brand(text) != text:
+            yield f"{file}: still has the old name"
 
 
 def check_shim(package: Path) -> Iterator[str]:

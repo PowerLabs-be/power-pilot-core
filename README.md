@@ -9,27 +9,78 @@ Based on Home Assistant (Apache-2.0). Not affiliated with or endorsed by the Ope
 The workflow [Upstream](.github/workflows/upstream.yml) looks every day and opens an issue with these steps:
 
 1. When Core needs a newer frontend, publish that first in `power-pilot-frontend`.
-2. In [pins.json](pins.json), change `core` and `frontend`, and set `rebuild` to 0.
-3. Change the version in [NOTICE](NOTICE).
-4. Push to a branch and open a pull request. Every machine is built and tested.
-5. Merge, then push a tag with the version number, or start the workflow **Build** by hand. That publishes.
+2. With [fixes of our own](#our-own-fixes): `./fixes.sh update <version>`, then `./fixes.sh save`.
+3. In [pins.json](pins.json), change `core` and `frontend`, and set `rebuild` to 0.
+4. Change the version in [NOTICE](NOTICE).
+5. Push to a branch and open a pull request. Every machine is built and tested.
+6. Merge, then push a tag with the version number, or start the workflow **Build** by hand. That publishes.
 
 If Home Assistant changed something the layer depends on, the build stops and says what:
 
 | Message | What to do |
 |---|---|
-| `AnchorError: <file>: expected 1x, found 0x` | The text that an edit in `transform/apply.py` replaces has changed. Update that edit |
-| `<component>: <key> names the cloud service` | A new text about the cloud service. Write our own text in `OWN_TEXTS` in `transform/names.py` |
+| `AnchorError: <file>: expected 1x, found 0x` | The text that an edit in `transform/apply.py` replaces has changed. The last line says if one of our own fixes did that. Update that edit |
+| `<file>: <key> names the cloud service` | A new text about the cloud service. Write our own text in `OWN_TEXTS` in `transform/names.py` |
 | `<n> strings with the name, expected <m>` | Read the new strings in that file, then change the number in `PYTHON_FILES` |
 | `gate: <file>:<line>: names the cloud service` | A new place in the code. Add an edit to `transform/apply.py` |
 | `gate: <file>: uses <name>, add it to the shim` | Another integration uses more of the cloud integration. Add it to `overlay/cloud` |
 
-To publish a changed layer on the same Home Assistant version, raise `rebuild`: 2026.12.3 becomes 2026.12.3.1. A published version tag never changes.
+To publish a changed layer on the same Home Assistant version, raise `rebuild`: 2026.12.3 becomes 2026.12.3.1. A published version tag never changes. When you forget it, the pull request fails.
+
+## Our own fixes
+
+| You want to change | Do this |
+|---|---|
+| The interface | A normal commit in `power-pilot-frontend` |
+| How Home Assistant or one of its integrations works | A fix in `fixes/`, below |
+| A whole new integration of our own | A folder in `overlay/`, [see below](#an-integration-of-our-own) |
+
+A fix is one change to the code of Home Assistant, kept as one file in `fixes/`. The build applies the fixes before everything else. No files there is the normal state.
+
+**Make a fix**
+
+```bash
+./fixes.sh open     # puts the code of Home Assistant in work/
+# change the code in work/ and commit it there. The commit message says why
+./fixes.sh save     # writes fixes/0001-....patch
+```
+
+**Take over a fix that Home Assistant made but did not release yet**
+
+```bash
+./fixes.sh backport <full id of the commit>
+./fixes.sh save
+```
+
+**Release it:** raise `rebuild` in `pins.json`, open a pull request, merge, and publish like any version.
+
+**At an update of Home Assistant:** the daily issue says for each fix if it still fits. `./fixes.sh update` moves them to the new version, and drops those that Home Assistant took over. A `conflict` needs your eyes: solve it in `work/`.
+
+**Remove it:** delete the file in `fixes/`. Is the fix useful for everybody? Then [offer it to Home Assistant](https://contributors.home-assistant.io/core/). Once they release it, you no longer have to maintain it.
+
+Good to know:
+
+- The tests that a fix changes run before publishing. A fix without tests runs all tests of its integration. A commit that fits can still need newer code, and then only those tests notice it.
+- A changed library version is installed in the image, but only as a ready-made package from the sources that Home Assistant uses. A version that they never used, or only since today, can be missing there. Then the build says so.
+- A changed text shows in English in all languages, because the old translation may be wrong. Home Assistant does the same. To add Dutch, use `OWN_TEXTS` in `transform/names.py`, and remove it again together with the fix.
+- When the build says that a generated file is not up to date, let the tools of Home Assistant write it. Then commit it in `work/` with your change, and save:
+
+  ```bash
+  docker run --rm --volume "$PWD/work:/usr/src/homeassistant" \
+    --entrypoint python3 power-pilot-core:<machine>-fixes-test -m script.hassfest
+  ```
+
+- A fix cannot change the parts of the image outside the Python code, such as `rootfs/`, or the cloud integration. The build says so.
+
+### An integration of our own
+
+Put it in `overlay/<name>`, in the same form as an integration in Home Assistant, with two differences: write the texts in `translations/en.json` (and `nl.json`, `fr.json`, `de.json`) instead of `strings.json`, and no `[%key:...%]` in them. With `config_flow` in its manifest it appears in "Add integration". Its libraries are installed in the image. To show our icon for it, add the name to `BRANDED_DOMAINS` in `overlay/power_pilot/const.py`. Put its tests in `tests/image`.
 
 ## What the layer changes
 
 | Part | Change |
 |---|---|
+| `fixes/` | Our own fixes to the code, if any. `transform/fixes.py` applies them |
 | `overlay/cloud` | Replaces the cloud integration by a stand-in that does nothing. Other integrations import it, so it cannot just be deleted. It is never loaded |
 | `overlay/power_pilot` | Cleans up after a move from Home Assistant, and keeps existing account links alive (below) |
 | `transform/apply.py` | Edits in the code. Each one names the exact text it replaces |
@@ -62,6 +113,7 @@ You need Docker and Python. Put the two files of the frontend release in `dist/`
 ./build.sh raspberrypi5-64   # or generic-x86-64, see pins.json
 ./test.sh raspberrypi5-64    # about 2 minutes
 python3 -m pytest tests/unit
+tests/fixes/throwaway.sh raspberrypi5-64   # tries a fix that is thrown away
 ```
 
 `test.sh` lets the official image make an installation with a cloud login, linked accounts, backups and history. Then it starts our image on it, twice, once in recovery mode, and once as a new installation. Nothing in the test can reach the internet or your own network.

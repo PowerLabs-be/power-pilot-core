@@ -7,9 +7,10 @@ Apache License, Version 2.0 (see LICENSE.md).
 https://github.com/home-assistant/core
 https://github.com/home-assistant/landingpage
 
-Modified by Power Labs. The changes are the files in overlay/ and transform/ of
-https://github.com/PowerLabs-be/power-pilot-core, which are applied to the
-official images during the build:
+Modified by Power Labs. The changes are the files in fixes/, overlay/ and
+transform/ of https://github.com/PowerLabs-be/power-pilot-core, which are applied
+to the official images during the build:
+- each file in fixes/ is a change to the code, and names its author and reason
 - the cloud integration is replaced by a stand-in that does nothing
 - analytics are never sent
 - the product name, icons and texts are changed

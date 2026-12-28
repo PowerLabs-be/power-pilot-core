@@ -19,6 +19,11 @@ CHECKS = (
     ("script.gen_requirements_all", "validate"),
 )
 
+# Expects another user than root, which the image runs as
+NOT_AS_ROOT = (
+    "tests/helpers/test_system_info.py::test_get_system_info_supervisor_not_loaded"
+)
+
 
 def closest_tests(file: Path, source: Path) -> Path | None:
     """Return the tests of a file, or else those of the folder it is in."""
@@ -94,7 +99,8 @@ def main(repository: str) -> None:
     if tests:
         # Snapshots of the tests that do not run are unused, that is not an error
         command = ["pytest", "-q", "-p", "no:sugar", "--snapshot-warn-unused"]
-        command += ["--numprocesses", "4", "--dist", "loadfile", *sorted(tests)]
+        command += ["--numprocesses", "4", "--dist", "loadfile"]
+        command += [f"--deselect={NOT_AS_ROOT}", *sorted(tests)]
         if subprocess.run(command, cwd=SOURCE, check=False).returncode:
             failed.append("tests")
     if failed:

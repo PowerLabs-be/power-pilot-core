@@ -107,8 +107,11 @@ def offer_integrations(tree: Tree) -> None:
                 "effect yet, add it to homeassistant/generated with an edit in apply.py"
             )
         # The source of Home Assistant has strings.json, the image does not use it
-        if "[%key:" in (source / "translations/en.json").read_text("utf-8"):
-            raise AnchorError(f"overlay/{domain}: write out the [%key:...%] in en.json")
+        for texts in sorted(source.glob("translations/*.json")):
+            if "[%key:" in texts.read_text("utf-8"):
+                raise AnchorError(
+                    f"overlay/{domain}: write out the [%key:...%] in {texts.name}"
+                )
         kind = (
             "helper" if manifest.get("integration_type") == "helper" else "integration"
         )

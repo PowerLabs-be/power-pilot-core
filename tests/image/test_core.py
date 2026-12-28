@@ -1,5 +1,6 @@
 """Cases the boot test does not cover, run inside the finished image."""
 
+from importlib import import_module
 import json
 from pathlib import Path
 import time
@@ -45,6 +46,18 @@ def add_linked_entry(hass: HomeAssistant, domain: str, title: str) -> ConfigEntr
 
 
 async def test_shim_never_loads(start) -> None:
+def test_our_integrations_can_load() -> None:
+    """Core finds each one by its folder, and has the libraries it imports."""
+    folders = [path for path in OVERLAY.iterdir() if path.is_dir()]
+    assert folders
+    for folder in folders:
+        manifest = json.loads((folder / "manifest.json").read_text())
+        assert manifest["domain"] == folder.name, "folder and domain must be the same"
+        for file in sorted(folder.rglob("*.py")):
+            path = file.relative_to(OVERLAY).with_suffix("")
+            import_module(".".join(("homeassistant.components", *path.parts)))
+
+
     """The domain is not set up, not even when someone asks for it."""
     hass = await start({"cloud": {"mode": "production"}})
     assert "cloud" not in hass.config.components

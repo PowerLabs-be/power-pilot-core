@@ -74,7 +74,7 @@ Good to know:
 
 ### An integration of our own
 
-Put it in `overlay/<name>`, in the same form as an integration in Home Assistant, with two differences: write the texts in `translations/en.json` (and `nl.json`, `fr.json`, `de.json`) instead of `strings.json`, and no `[%key:...%]` in them. With `config_flow` in its manifest it appears in "Add integration". Its libraries are installed in the image. To show our icon for it, add the name to `BRANDED_DOMAINS` in `overlay/power_pilot/const.py`. Put its tests in `tests/image`.
+Put it in `overlay/<name>`, in the same form as an integration in Home Assistant, with two differences: write the texts in `translations/en.json` (and `nl.json`, `fr.json`, `de.json`) instead of `strings.json`, and no `[%key:...%]` in them. The folder has the same name as `domain` in its manifest. With `config_flow` in its manifest it appears in "Add integration". Its libraries are installed in the image. To show our icon for it, add the name to `BRANDED_DOMAINS` in `overlay/power_pilot/const.py`. Put its tests in `tests/image`.
 
 ## What the layer changes
 

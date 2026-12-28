@@ -23,7 +23,8 @@ docker network create --internal "$name" >/dev/null
 
 echo "== Inside the image"
 docker run --rm --name "${name}-pytest" --network "$name" \
-  --volume "$PWD/tests/image:/tests:ro" --entrypoint python3 "${image}-test" \
+  --volume "$PWD/tests/image:/tests:ro" --volume "$PWD/overlay:/overlay:ro" \
+  --entrypoint python3 "${image}-test" \
   -P -m pytest -p no:cacheprovider -q /tests
 
 if compgen -G 'fixes/*.patch' >/dev/null; then

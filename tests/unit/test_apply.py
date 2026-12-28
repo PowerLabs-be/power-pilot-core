@@ -118,9 +118,12 @@ def test_own_integration_with_discovery(tree: apply.Tree, overlay: dict) -> None
         offer(tree, overlay | {"zeroconf": ["_ems._tcp.local."]})
 
 
-def test_own_integration_with_reference(tree: apply.Tree, overlay: dict) -> None:
+@pytest.mark.parametrize("language", ["en", "nl"])
+def test_own_integration_with_reference(
+    tree: apply.Tree, overlay: dict, language: str
+) -> None:
     """Only Home Assistant's own build fills in references."""
-    file = fixes.OVERLAYS[0] / "translations/en.json"
+    file = fixes.OVERLAYS[0] / f"translations/{language}.json"
     file.write_text('{"title": "[%key:common::x%]"}')
-    with pytest.raises(apply.AnchorError, match="ems: write out"):
+    with pytest.raises(apply.AnchorError, match=rf"ems: write out .* {language}\.json"):
         offer(tree, overlay)

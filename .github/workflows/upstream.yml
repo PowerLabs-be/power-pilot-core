@@ -1,5 +1,5 @@
-# Looks every day for a new stable release of Home Assistant and opens an issue
-# with the steps. When issues are switched off in the settings of this
+# Looks every day for a new stable release of Home Assistant, and for a newer build
+# of our own frontend, and opens an issue with the steps. When issues are switched off in the settings of this
 # repository, the run fails instead, and GitHub sends an email about that.
 #
 # GitHub stops this schedule after 60 days without a commit in the repository.
@@ -42,7 +42,7 @@ jobs:
           title="$(head -n 1 result.txt)"
           tail -n +2 result.txt >body.md
           if ! open="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all \
-            --search "in:title \"$title\"" --json title --jq '.[].title')"; then
+            --limit 200 --json title --jq '.[].title')"; then
             echo "::error::$title. Issues are switched off, see the summary for the steps."
             exit 1
           fi

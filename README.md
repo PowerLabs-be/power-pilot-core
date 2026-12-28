@@ -8,7 +8,7 @@ Based on Home Assistant (Apache-2.0). Not affiliated with or endorsed by the Ope
 
 The workflow [Upstream](.github/workflows/upstream.yml) looks every day and opens an issue with these steps:
 
-1. When Core needs a newer frontend, publish that first in `power-pilot-frontend`.
+1. When Core needs a newer frontend, publish that first: `brand/upstream.sh update <version>` in `power-pilot-frontend`. [Its first page](https://github.com/PowerLabs-be/power-pilot-frontend) has all steps.
 2. With [fixes of our own](#our-own-fixes): `./fixes.sh update <version>`, then `./fixes.sh save`.
 3. In [pins.json](pins.json), change `core` and `frontend`, and set `rebuild` to 0.
 4. Change the version in [NOTICE](NOTICE).

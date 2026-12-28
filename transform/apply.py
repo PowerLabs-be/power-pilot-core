@@ -385,6 +385,19 @@ def adapt_names(tree: Tree) -> None:
     )
 
 
+def use_own_images(tree: Tree) -> None:
+    """Give browsers our images at an address of our own.
+
+    They keep an image for a month, so after a move the installed web app and the
+    push notifications would still have the logo of Home Assistant.
+    """
+    for file, count in (
+        ("components/frontend/helpers.py", 3),
+        ("components/html5/notify.py", 2),
+    ):
+        tree.sub(file, '"/static/i', '"/static/power-pilot/i', count)
+
+
 def set_version(tree: Tree, core: str, version: str) -> None:
     """Show our rebuild number (2026.12.3.1) in the interface and the logs."""
     if version != core and not version.startswith(f"{core}."):
@@ -411,6 +424,7 @@ def main(root: str, pins: str, version: str) -> None:
         stop_analytics(tree)
         adapt_supervisor(tree)
         adapt_names(tree)
+        use_own_images(tree)
         for line in names.apply(tree.package):
             print(line)
     except (AnchorError, names.NameRuleError) as err:

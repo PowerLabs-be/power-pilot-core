@@ -205,6 +205,8 @@ async def report(core: Core) -> dict:
     history = await core.http(
         "GET", f"/api/history/period?filter_entity_id={HISTORY}&no_attributes"
     )
+    manifest = await core.http("GET", "/manifest.json")
+    images = [image["src"] for image in manifest["icons"] + manifest["screenshots"]]
     translations = await core.ask(
         "frontend/get_translations",
         language="nl",
@@ -227,14 +229,14 @@ async def report(core: Core) -> dict:
         "ai_task": await core.ask("ai_task/preferences/get"),
         "log": await core.ask("system_log/list"),
         "history": [state["state"] for series in history for state in series],
-        "manifest": await core.http("GET", "/manifest.json"),
+        "manifest": manifest,
         "icons": {
             domain: await image(core, f"/api/brands/integration/{domain}/icon.png")
             for domain in ("homeassistant", "hassio")
         },
         "assets": {
             path: (await core.session.get(URL + path)).status
-            for path in ("/", "/static/icons/favicon.ico")
+            for path in ("/", "/static/icons/favicon.ico", *images)
         },
     }
 

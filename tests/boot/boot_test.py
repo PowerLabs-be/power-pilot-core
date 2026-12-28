@@ -241,6 +241,13 @@ def check_common(checks: Checks, report: dict) -> None:
     checks.that(
         set(report["assets"].values()) == {200}, "frontend is served", report["assets"]
     )
+    # Browsers keep the images of Home Assistant for a month, at its own addresses
+    paths = {path.rpartition("/")[0] for path in report["assets"]}
+    checks.that(
+        "/static/power-pilot/icons" in paths and "/static/images" not in str(paths),
+        "the web app has images at our own address",
+        paths,
+    )
     states = {state["entity_id"]: state for state in report["states"]}
     agent = states.get("conversation.home_assistant", {"attributes": {}})
     checks.that(

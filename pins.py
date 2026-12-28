@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read pins.json for the build script and the workflows.
 
-pins.py version             tag and label of the Core image, e.g. 2026.12.3
+pins.py version             tag and label of the Core image, e.g. 2026.12.4
 pins.py frontend            a value from pins.json
 pins.py arch <machine>      amd64 or arm64
 pins.py matrix              the machines, as a GitHub Actions matrix

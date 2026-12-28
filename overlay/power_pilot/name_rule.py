@@ -20,8 +20,9 @@ _KEEP = re.compile(
     )""",
     re.VERBOSE,
 )
-# Lenient about spelling: translations contain a few typos and odd forms
-_NAME = re.compile(r"Home([ \u00a0-]?)[Aa]ssist(?:an[tcd]?|nt)")
+# Lenient about spelling: translations contain a few typos and odd forms.
+# French writes "d'Home Assistant", but "de Power Pilot".
+_NAME = re.compile(r"(?:\b([dD])['\u2019])?Home([ \u00a0-]?)[Aa]ssist(?:an[tcd]?|nt)")
 _CLOUD_SERVICE = re.compile(
     rf"(?:Home{_SEP}Assistant|Power{_SEP}Pilot){_SEP}(?:Cloud|Link(?!e))"
     r"|Nabu[ \u00a0-]?Casa(?: Cloud)?"
@@ -52,7 +53,9 @@ def brand(text: str) -> str:
     """Apply the name rule."""
     return _outside_kept(
         text,
-        lambda part: _NAME.sub(lambda m: f"Power{m[1] or ' '}Pilot", part),
+        lambda part: _NAME.sub(
+            lambda m: f"{m[1] + 'e ' if m[1] else ''}Power{m[2] or ' '}Pilot", part
+        ),
     )
 
 

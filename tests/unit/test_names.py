@@ -22,6 +22,11 @@ rule = names.rule
         ("Home Assistnt に", "Power Pilot に"),
         ("Home Assistant OS, Home Assistant Core", "Power Pilot OS, Power Pilot Core"),
         ("a Home Assistant Bluetooth adapter", "a Power Pilot Bluetooth adapter"),
+        # French, also with a typographic apostrophe
+        ("Les journaux d'Home Assistant", "Les journaux de Power Pilot"),
+        ("D\u2019Home Assistant", "De Power Pilot"),
+        ("Le hub d'Home Assistant Green", "Le hub d'Home Assistant Green"),
+        ("'Home Assistant'", "'Power Pilot'"),
         # Real names
         ("Home Assistant Green", "Home Assistant Green"),
         ("Home Assistant Greenのエントリ", "Home Assistant Greenのエントリ"),

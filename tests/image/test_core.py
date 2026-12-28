@@ -22,8 +22,9 @@ from homeassistant.exceptions import (
 from homeassistant.helpers import config_entry_oauth2_flow as oauth2
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
-
 from homeassistant.util import dt as dt_util
+
+OVERLAY = Path("/overlay")
 TOKEN = {"access_token": "old", "refresh_token": "r", "expires_at": 0}
 
 
@@ -45,7 +46,6 @@ def add_linked_entry(hass: HomeAssistant, domain: str, title: str) -> ConfigEntr
     return entry
 
 
-async def test_shim_never_loads(start) -> None:
 def test_our_integrations_can_load() -> None:
     """Core finds each one by its folder, and has the libraries it imports."""
     folders = [path for path in OVERLAY.iterdir() if path.is_dir()]
@@ -58,6 +58,7 @@ def test_our_integrations_can_load() -> None:
             import_module(".".join(("homeassistant.components", *path.parts)))
 
 
+async def test_shim_never_loads(start) -> None:
     """The domain is not set up, not even when someone asks for it."""
     hass = await start({"cloud": {"mode": "production"}})
     assert "cloud" not in hass.config.components
@@ -324,6 +325,35 @@ async def test_network_storage_action_finds_its_devices() -> None:
     services = load_yaml(str(Path(hassio.__file__).parent / "services.yaml"))
     text = json.dumps(services["mount_reload"])
     assert f'"model": "{SupervisorEntityModel.MOUNT}"' in text
+
+
+@pytest.mark.parametrize(
+    ("entity", "version", "page"),
+    [
+        (
+            "Core",
+            "2026.12.4",
+            "PowerLabs-be/power-pilot-core/releases/tag/pp-2026.12.4",
+        ),
+        ("Supervisor", "2026.12.4", "home-assistant/supervisor/releases/tag/2026.12.4"),
+        ("Supervisor", "2026.12.5.dev1601", "home-assistant/supervisor/commits/main"),
+        *(
+            (
+                "Supervisor",
+                version,
+                f"PowerLabs-be/power-pilot-supervisor/releases/tag/{version}",
+            )
+            for version in ("2026.12.5.1", "2026.12.5.dev160101")
+        ),
+    ],
+)
+def test_release_notes(entity: str, version: str, page: str) -> None:
+    """The link goes to the one who published that version."""
+    from homeassistant.components.hassio import update
+
+    url = getattr(update, f"Supervisor{entity}UpdateEntity").release_url
+    offered = SimpleNamespace(latest_version=version)
+    assert url.fget(offered) == f"https://github.com/{page}"
 
 
 async def test_analytics_are_never_sent(start) -> None:

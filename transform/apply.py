@@ -314,6 +314,21 @@ def adapt_supervisor(tree: Tree) -> None:
         'f"https://github.com/home-assistant/operating-system/releases/tag/{version}"',
         'f"https://github.com/PowerLabs-be/power-pilot-operating-system/releases/tag/{version}"',
     )
+    official = (
+        "        if version.dev or version.strategy == AwesomeVersionStrategy.UNKNOWN:\n"
+        '            return "https://github.com/home-assistant/supervisor/commits/main"\n'
+    )
+    tree.sub(
+        file,
+        official,
+        "        # Power Pilot: our own Supervisor has one number more than the official\n"
+        "        # one it is based on, 2026.12.5.1 or 2026.12.5.dev160101\n"
+        '        if re.fullmatch(r"\\d+\\.\\d+\\.\\d+\\.(\\d+|dev\\d{6,})", version):\n'
+        "            return (\n"
+        '                "https://github.com/PowerLabs-be/power-pilot-supervisor"\n'
+        '                f"/releases/tag/{version}"\n'
+        "            )\n" + official,
+    )
     # Blueprints and cards use IDs such as update.home_assistant_core_update.
     # Keep them on new installations, although the devices have another name.
     tree.sub(

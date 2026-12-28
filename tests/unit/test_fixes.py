@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 
 import pytest
+import upstream
 
 import fixes
 
@@ -129,3 +130,28 @@ def test_changed_by(tree: Path) -> None:
     ):
         assert fixes.changed_by(message) == "0001-test.patch"
     assert fixes.changed_by("components/hue/sensor.py: expected 1x") is None
+
+
+@pytest.mark.parametrize(
+    ("files", "expected"),
+    [
+        (["homeassistant/components/hue/light.py"], {"tests/components/hue"}),
+        (["homeassistant/util/dt.py"], {"tests/util/test_dt.py"}),
+        (
+            ["homeassistant/util/dt.py", "tests/components/hue/test_light.py"],
+            {"tests/components/hue/test_light.py"},
+        ),
+        (
+            ["tests/components/hue/snapshots/test_light.ambr"],
+            {"tests/components/hue/test_light.py"},
+        ),
+        (["tests/components/hue/fixtures/a.json"], {"tests/components/hue"}),
+        (["homeassistant/const.py", "requirements_all.txt", "tests/common.py"], set()),
+    ],
+)
+def test_choice_of_tests(tmp_path: Path, files: list[str], expected: set[str]) -> None:
+    """The tests in a fix run, or else the tests of what it changes."""
+    for file in ("tests/components/hue/test_light.py", "tests/util/test_dt.py"):
+        (tmp_path / file).parent.mkdir(parents=True)
+        (tmp_path / file).touch()
+    assert upstream.tests_of(files, tmp_path) == expected

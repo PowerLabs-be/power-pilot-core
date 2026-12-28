@@ -55,5 +55,19 @@ COPY tests/image/requirements.txt /tmp/requirements.txt
 RUN UV_EXTRA_INDEX_URL="" uv pip install -r /tmp/requirements.txt
 
 
+# Home Assistant's own tests for our fixes, never published. Without our name and
+# texts, because those tests expect the original ones. build.sh fills in "source".
+FROM fixed AS fixes-test
+WORKDIR /usr/src/homeassistant
+COPY --from=source . .
+RUN set -eu; \
+    UV_EXTRA_INDEX_URL="" uv pip install \
+        --config-settings editable_mode=compat \
+        -r requirements_test.txt -e packages/hassfest -e packages/pytest-homeassistant; \
+    # The tests expect only English, with the texts of the source
+    find homeassistant -path "*/translations/*.json" -delete; \
+    python3 -m script.translations develop --all
+
+
 # The default target
 FROM core

@@ -26,6 +26,13 @@ docker run --rm --name "${name}-pytest" --network "$name" \
   --volume "$PWD/tests/image:/tests:ro" --entrypoint python3 "${image}-test" \
   -P -m pytest -p no:cacheprovider -q /tests
 
+if compgen -G 'fixes/*.patch' >/dev/null; then
+  echo "== Our own fixes, with the tests of Home Assistant"
+  docker run --rm --name "${name}-fixes" --network "$name" \
+    --volume "$PWD:/power-pilot:ro" --entrypoint python3 "${image}-fixes-test" \
+    /power-pilot/tests/fixes/upstream.py /power-pilot
+fi
+
 echo "== First boot page"
 docker run --detach --name "${name}-page" --network "$name" "${image}-landingpage" >/dev/null
 docker run --rm --name "${name}-check" --network "$name" \

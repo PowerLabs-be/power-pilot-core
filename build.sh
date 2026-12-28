@@ -7,6 +7,8 @@
 #   $IMAGE:<machine>              Power Pilot Core
 #   $IMAGE:<machine>-landingpage  the first boot page
 #   $IMAGE:<machine>-test         Core plus pytest, never published
+#   $IMAGE:<machine>-fixes-test   the tests of Home Assistant for our own fixes,
+#                                 only when there are fixes, never published
 #
 # Optional variables:
 #   IMAGE             local name, default power-pilot-core
@@ -57,11 +59,34 @@ check_same() { # <tag>
   fi
 }
 
+# The tests and tools of Home Assistant are not in its image. Take them from the
+# source, with our fixes.
+prepare_source() { # <folder>
+  local tag
+  tag="refs/tags/$(python3 pins.py core)"
+  rm -rf "$1"
+  mkdir -p "$1"
+  export GIT_INDEX_FILE="$PWD/$1.index"
+  git -C work read-tree "$tag"
+  git -C work apply --cached "$PWD"/fixes/*.patch
+  git -C work checkout-index --all --prefix="$PWD/$1/"
+  rm "$GIT_INDEX_FILE"
+  unset GIT_INDEX_FILE
+  # The code comes from the image, that is what is tested
+  rm -rf "$1/homeassistant" "$1/.dockerignore"
+}
+
 core=(
   --build-arg "BUILD_FROM=${BASE_CORE:-${official}:$(python3 pins.py core)}"
   --build-arg "BUILD_VERSION=${version}"
   --build-arg "GATE_OPTIONS=${GATE_OPTIONS:-}"
 )
+if compgen -G 'fixes/*.patch' >/dev/null; then
+  ./fixes.sh check
+  prepare_source out/source
+  build "${machine}-fixes-test" Dockerfile --target fixes-test \
+    --build-context source=out/source "${core[@]}"
+fi
 build "$machine" Dockerfile "${core[@]}"
 build "${machine}-test" Dockerfile --target test "${core[@]}"
 build "${machine}-landingpage" landingpage/Dockerfile \

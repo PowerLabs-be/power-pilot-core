@@ -40,7 +40,10 @@ def closest_tests(file: Path, source: Path) -> Path | None:
 
 
 def tests_of(files: list[str], source: Path = SOURCE) -> set[str]:
-    """Return the tests a fix changes, or else the tests of what it changes."""
+    """Return the tests a fix changes, and the tests of what it changes.
+
+    Only its own tests are not enough: they say nothing about what else broke.
+    """
     own: set[Path] = set()
     others: dict[str, Path | None] = {}
     for name in files:
@@ -59,12 +62,13 @@ def tests_of(files: list[str], source: Path = SOURCE) -> set[str]:
             file.suffix == ".py" or name.startswith("homeassistant/components/")
         ):
             others[name] = closest_tests(file, source)
-    if own := {str(file) for file in own if (source / file).exists()}:
-        return own
+    own = {file for file in own if (source / file).exists()}
     missing = [name for name, tests in others.items() if not tests]
-    if code := [name for name in missing if name.endswith(".py")]:
+    if not own and (code := [name for name in missing if name.endswith(".py")]):
         raise LookupError(f"no tests for {', '.join(code)}, add one to the fix")
-    return {str(tests) for tests in others.values() if tests}
+    found = own | {tests for tests in others.values() if tests}
+    # A folder has everything that is in it
+    return {str(path) for path in found if found.isdisjoint(path.parents)}
 
 
 def main(repository: str) -> None:

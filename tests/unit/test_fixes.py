@@ -203,8 +203,10 @@ def source(tmp_path: Path) -> Path:
     [
         (["homeassistant/components/hue/light.py"], {HUE}),
         (["homeassistant/util/dt.py"], {"tests/util/test_dt.py"}),
-        # The tests that are in the fix
-        (HUE_AND_DT, {f"{HUE}/test_light.py"}),
+        # The tests that are in the fix, and those of what it changes
+        (HUE_AND_DT, {"tests/util/test_dt.py", f"{HUE}/test_light.py"}),
+        (["homeassistant/components/hue/light.py", f"{HUE}/test_light.py"], {HUE}),
+        (["homeassistant/const.py", f"{HUE}/test_light.py"], {f"{HUE}/test_light.py"}),
         ([f"{HUE}/snapshots/test_light.ambr"], {f"{HUE}/test_light.py"}),
         ([f"{HUE}/fixtures/a.json"], {HUE}),
         # The closest ones
@@ -218,7 +220,7 @@ def source(tmp_path: Path) -> Path:
     ],
 )
 def test_choice_of_tests(source: Path, files: list[str], expected: set[str]) -> None:
-    """The tests in a fix run, or else those closest to what it changes."""
+    """The tests in a fix run, and those closest to what it changes."""
     assert upstream.tests_of(files, source) == expected
 
 

@@ -115,12 +115,16 @@ def test_fix_in_another_place(tree: Path) -> None:
     assert text == f"def first():\n{lines}{before.replace('old', 'new')}{lines}"
 
 
-def test_fix_that_was_not_saved(tree: Path) -> None:
-    """A patch from a website has short ids, so its result cannot be checked."""
+def test_fix_from_github(tree: Path) -> None:
+    """A patch that somebody downloaded has short ids, they are checked too."""
     fix = add_fix(tree, **{LIGHT: "one\n2\n"})
-    fix.write_text(
-        re.sub(r"(?<=[ .])([0-9a-f]{11})[0-9a-f]{29}", r"\1", fix.read_text())
-    )
+    text = re.sub(r"(?<=[ .])([0-9a-f]{11})[0-9a-f]{29}", r"\1", fix.read_text())
+    assert text != fix.read_text()
+    fix.write_text(text)
+    before = (tree / LIGHT).read_text()
+    assert fixes.apply_fix(tree, fix) == [LIGHT]
+    (tree / LIGHT).write_text(before)
+    fix.write_text(re.sub(r"\.\.[0-9a-f]+", "..1234567890a", text))
     with pytest.raises(fixes.FixError, match="was not made for this version"):
         fixes.apply_fix(tree, fix)
 

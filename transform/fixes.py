@@ -70,7 +70,7 @@ def check_result(root: Path, fix: Path, files: list[str]) -> None:
         if (path := root / file).exists():
             content = path.read_bytes()
             found = hashlib.sha1(b"blob %d\0%b" % (len(content), content)).hexdigest()
-        if found != expected:
+        if not found.startswith(expected):  # A patch from GitHub has short ids
             raise FixError(
                 f"{fix.name} was not made for this version: {file} is not what it was "
                 "when the fix was saved. See ./fixes.sh check, then open and save it"

@@ -111,6 +111,18 @@ is "a fix that upstream has" "$(grep 0002 <<<"$out")" \
 is "a fix on top of another one" "$(grep 0003 <<<"$out" | cut -c-6)" "moved:"
 is "a change in a file that is not there in the same form" "$(grep 0005 <<<"$out" | cut -c-9)" "conflict:"
 is "looking at another version leaves work/ alone" "$(git -C work status --porcelain)" ""
+# A patch that somebody downloaded from GitHub has short ids
+cp -R fixes "$tmp/fixes.full"
+for fix in fixes/*.patch; do
+  sed -E 's/^(index [0-9a-f]{10})[0-9a-f]*(\.\.[0-9a-f]{10})[0-9a-f]*/\1\2/' "$fix" >new && mv new "$fix"
+done
+is "short ids" "$(grep -c '^index [0-9a-f]\{10\}\.\.[0-9a-f]\{10\} 100644$' fixes/0001-*.patch)" 1
+says 0 "fits:        0001" check
+says 1 "moved:       0001" check 1.1
+sed '/^index /d' "$tmp"/fixes.full/0001-*.patch >"$(echo fixes/0001-*.patch)"
+says 1 "0001-Fix-zeroconf.patch" check
+is "a patch without ids is not called fitting" "$(grep -c '^fits.*0001' <<<"$out")" 0
+rm -r fixes && mv "$tmp/fixes.full" fixes
 # The version is changed first, the wrong order
 echo 1.1 >pin
 says 1 "moved:" check

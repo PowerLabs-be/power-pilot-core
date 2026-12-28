@@ -1,0 +1,10 @@
+{
+  "domain": "throwaway",
+  "name": "Throwaway of Home Assistant",
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/PowerLabs-be/power-pilot-core",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "requirements": ["pyjokes==0.8.3"]
+}

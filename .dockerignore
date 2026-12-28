@@ -1,0 +1,10 @@
+*
+!dist/*.whl
+!dist/*.tar.gz
+!overlay
+!transform
+!tests/image
+!LICENSE.md
+!NOTICE
+!pins.json
+**/__pycache__

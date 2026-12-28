@@ -1,0 +1,15 @@
+{
+  "core": "2026.12.3",
+  "rebuild": 0,
+  "frontend": "20261125.7+pp1",
+  "landingpage": "2026.10.0",
+  "machines": {
+    "generic-x86-64": "amd64",
+    "qemux86-64": "amd64",
+    "qemuarm-64": "arm64",
+    "raspberrypi4-64": "arm64",
+    "raspberrypi5-64": "arm64",
+    "green": "arm64",
+    "yellow": "arm64"
+  }
+}

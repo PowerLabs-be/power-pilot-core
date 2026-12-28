@@ -1,0 +1,19 @@
+Power Pilot Core
+Copyright 2026 Power Labs
+
+This product is based on Home Assistant Core 2026.12.3 and the Home Assistant
+landing page 2026.10.0, Copyright The Home Assistant Authors, licensed under the
+Apache License, Version 2.0 (see LICENSE.md).
+https://github.com/home-assistant/core
+https://github.com/home-assistant/landingpage
+
+Modified by Power Labs. The changes are the files in overlay/ and transform/ of
+https://github.com/PowerLabs-be/power-pilot-core, which are applied to the
+official images during the build:
+- the cloud integration is replaced by a stand-in that does nothing
+- analytics are never sent
+- the product name, icons and texts are changed
+- the integration power_pilot is added
+
+Power Pilot is not affiliated with or endorsed by the Open Home Foundation, the
+Home Assistant project or Nabu Casa. Home Assistant is a trademark of its owner.

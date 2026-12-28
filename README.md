@@ -76,7 +76,7 @@ The build only takes fixes that `fits`. Otherwise a fix could land in the wrong 
 
 Good to know:
 
-- The build runs the tests that a fix changes. For a fix without tests, it runs all tests of that integration. Do not skip a failing one: a commit can fit and still need newer code, and only the tests notice that.
+- The build runs the tests that a fix changes. For a fix without tests, it runs all tests of that integration, or the closest ones for other code. When there are none, add one to the fix. Do not skip a failing one: a commit can fit and still need newer code, and only the tests notice that.
 - A changed library version is installed in the image, but only as a ready-made package from the sources that Home Assistant uses. A version that they never used, or only since today, can be missing there. Then the build says so.
 - A changed text shows in English in all languages, because the old translation may be wrong. Home Assistant does the same. To add Dutch, use `OWN_TEXTS` in `transform/names.py`, and remove it again together with the fix.
 - When the build says that a generated file is not up to date, let the tools of Home Assistant write it. Then commit it in `work/` with your change, and save:

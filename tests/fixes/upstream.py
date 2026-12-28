@@ -20,25 +20,46 @@ CHECKS = (
 )
 
 
+def closest_tests(file: Path, source: Path) -> Path | None:
+    """Return the tests of a file, or else those of the folder it is in."""
+    path = Path("tests", *file.parts[1:])
+    if path.parts[1] == "components":
+        options = [Path(*path.parts[:3])]
+    else:
+        # helpers/trigger/state.py: test_state.py there, or helpers/test_trigger.py,
+        # or all tests in helpers/trigger, and then the same one folder up
+        options = [path.with_name(f"test_{path.stem.strip('_')}.py")]
+        for folder in path.parents[:-2]:
+            options += [folder.with_name(f"test_{folder.name}.py"), folder]
+    return next((option for option in options if (source / option).exists()), None)
+
+
 def tests_of(files: list[str], source: Path = SOURCE) -> set[str]:
     """Return the tests a fix changes, or else the tests of what it changes."""
-    tests = set()
-    for file in files:
-        folder, _, rest = file.partition("/")
-        if folder not in ("homeassistant", "tests"):
-            continue
-        path = Path("tests", rest)
-        if path.parent.name == "snapshots":
-            path = path.parent.parent / f"{path.stem}.py"
-        if path.parts[1] == "components" and not path.name.startswith("test_"):
-            # Code of an integration, or something that its tests share
-            path = Path(*path.parts[:3])
-        elif folder == "homeassistant":
-            path = path.with_name(f"test_{path.name}")
-        tests.add((folder, path))
-    found = {(folder, path) for folder, path in tests if (source / path).exists()}
-    own = {str(path) for folder, path in found if folder == "tests"}
-    return own or {str(path) for _, path in found}
+    own: set[Path] = set()
+    others: dict[str, Path | None] = {}
+    for name in files:
+        file = Path(name)
+        if name.startswith("tests/"):
+            if file.parent.name == "snapshots":
+                file = file.parent.parent / f"{file.stem}.py"
+            elif file.parts[1] == "components" and not file.name.startswith("test_"):
+                # Something that the tests of an integration share
+                file = Path(*file.parts[:3])
+            if file.name.startswith("test_") or file.parts[1] == "components":
+                own.add(file)
+        elif name.startswith("homeassistant/generated/"):
+            continue  # CHECKS looks at these
+        elif name.startswith("homeassistant/") and (
+            file.suffix == ".py" or name.startswith("homeassistant/components/")
+        ):
+            others[name] = closest_tests(file, source)
+    if own := {str(file) for file in own if (source / file).exists()}:
+        return own
+    missing = [name for name, tests in others.items() if not tests]
+    if code := [name for name in missing if name.endswith(".py")]:
+        raise LookupError(f"no tests for {', '.join(code)}, add one to the fix")
+    return {str(tests) for tests in others.values() if tests}
 
 
 def main(repository: str) -> None:
@@ -61,8 +82,14 @@ def main(repository: str) -> None:
 
     tests: set[str] = set()
     for fix in fixes.fixes():
-        found = tests_of(fixes.changed_files(fix))
-        print(f"{fix.name}: {', '.join(sorted(found)) or 'NO TESTS'}", flush=True)
+        try:
+            found = tests_of(fixes.changed_files(fix))
+        except LookupError as err:
+            print(f"{fix.name}: {err}", flush=True)
+            failed.append(fix.name)
+            continue
+        # Without Python code there is nothing more to test than CHECKS did
+        print(f"{fix.name}: {', '.join(sorted(found)) or 'no code'}", flush=True)
         tests |= found
     if tests:
         # Snapshots of the tests that do not run are unused, that is not an error

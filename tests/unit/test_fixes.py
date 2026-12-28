@@ -172,26 +172,55 @@ def test_changed_by(tree: Path) -> None:
     assert fixes.changed_by("components/hue/sensor.py: expected 1x") is None
 
 
+HUE = "tests/components/hue"
+HELPERS = "homeassistant/helpers"
+HUE_AND_DT = ["homeassistant/util/dt.py", f"{HUE}/test_light.py"]
+
+
+@pytest.fixture
+def source(tmp_path: Path) -> Path:
+    """Return a source of Home Assistant that has only tests."""
+    for file in (
+        f"{HUE}/test_light.py",
+        "common.py",
+        "helpers/template/test_init.py",
+        "helpers/test_condition.py",
+        "util/test_dt.py",
+        "util/yaml/test_init.py",
+    ):
+        path = tmp_path / "tests" / file.removeprefix("tests/")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    return tmp_path
+
+
 @pytest.mark.parametrize(
     ("files", "expected"),
     [
-        (["homeassistant/components/hue/light.py"], {"tests/components/hue"}),
+        (["homeassistant/components/hue/light.py"], {HUE}),
         (["homeassistant/util/dt.py"], {"tests/util/test_dt.py"}),
-        (
-            ["homeassistant/util/dt.py", "tests/components/hue/test_light.py"],
-            {"tests/components/hue/test_light.py"},
-        ),
-        (
-            ["tests/components/hue/snapshots/test_light.ambr"],
-            {"tests/components/hue/test_light.py"},
-        ),
-        (["tests/components/hue/fixtures/a.json"], {"tests/components/hue"}),
-        (["homeassistant/const.py", "requirements_all.txt", "tests/common.py"], set()),
+        # The tests that are in the fix
+        (HUE_AND_DT, {f"{HUE}/test_light.py"}),
+        ([f"{HUE}/snapshots/test_light.ambr"], {f"{HUE}/test_light.py"}),
+        ([f"{HUE}/fixtures/a.json"], {HUE}),
+        # The closest ones
+        ([f"{HELPERS}/template/__init__.py"], {"tests/helpers/template/test_init.py"}),
+        ([f"{HELPERS}/condition/entity.py"], {"tests/helpers/test_condition.py"}),
+        (["homeassistant/util/yaml/loader.py"], {"tests/util/yaml"}),
+        ([f"{HELPERS}/trace.py", "tests/common.py"], {"tests/helpers"}),
+        # No code
+        (["homeassistant/generated/dhcp.py", "requirements_all.txt"], set()),
+        (["homeassistant/components/old/manifest.json"], set()),
     ],
 )
-def test_choice_of_tests(tmp_path: Path, files: list[str], expected: set[str]) -> None:
-    """The tests in a fix run, or else the tests of what it changes."""
-    for file in ("tests/components/hue/test_light.py", "tests/util/test_dt.py"):
-        (tmp_path / file).parent.mkdir(parents=True)
-        (tmp_path / file).touch()
-    assert upstream.tests_of(files, tmp_path) == expected
+def test_choice_of_tests(source: Path, files: list[str], expected: set[str]) -> None:
+    """The tests in a fix run, or else those closest to what it changes."""
+    assert upstream.tests_of(files, source) == expected
+
+
+@pytest.mark.parametrize("file", ["const.py", "components/old/sensor.py"])
+def test_code_without_tests(source: Path, file: str) -> None:
+    """Nothing would notice a broken fix there."""
+    files = [f"homeassistant/{file}", "homeassistant/util/dt.py"]
+    with pytest.raises(LookupError, match=f"no tests for homeassistant/{file}, add"):
+        upstream.tests_of(files, source)

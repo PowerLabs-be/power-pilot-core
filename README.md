@@ -108,6 +108,7 @@ Some things keep the name Home Assistant on purpose:
 
 - Names that other devices show, such as Roon, OctoPrint and a TV. Those devices keep getting "Home Assistant", so our texts about them do too.
 - The phone app and the hardware (Green, Yellow, Connect ZBT-2, Voice).
+- A voice assistant that is called "Home Assistant" in an existing installation. That is a setting of the user, and automations can choose it by its name. New installations get "Power Pilot".
 - What other software depends on: entity IDs, storage files, the installation type, network discovery and the User-Agent.
 
 ## Moving from Home Assistant
@@ -123,18 +124,21 @@ The first start on an existing installation does this, and later starts skip it:
 
 ## Build and test on your computer
 
-You need Docker and Python. Put the two files of the frontend release in `dist/`, then:
-- A voice assistant that is called "Home Assistant" in an existing installation. That is a setting of the user, and automations can choose it by its name. New installations get "Power Pilot".
+You need Docker, Python and the [GitHub CLI](https://cli.github.com).
 
 ```bash
+# The frontend, only the version in pins.json
+rm -rf dist
+gh release download "$(python3 pins.py frontend)" --repo PowerLabs-be/power-pilot-frontend --dir dist
+
 ./build.sh raspberrypi5-64   # or generic-x86-64, see pins.json
 ./test.sh raspberrypi5-64    # about 2 minutes
 python3 -m pytest tests/unit
+tests/fixes/tool_test.sh                   # tests fixes.sh
 tests/fixes/throwaway.sh raspberrypi5-64   # tries a fix that is thrown away
 ```
 
 `test.sh` lets the official image make an installation with a cloud login, linked accounts, backups and history. Then it starts our image on it, twice, once in recovery mode, and once as a new installation. Nothing in the test can reach the internet or your own network.
-tests/fixes/tool_test.sh                   # tests fixes.sh
 
 ## Settings on GitHub
 

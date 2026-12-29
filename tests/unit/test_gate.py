@@ -66,6 +66,26 @@ def test_translations(package: Path) -> None:
     assert "base image is not complete" in findings[2]
 
 
+@pytest.mark.parametrize(
+    ("language", "text", "wrong"),
+    [
+        ("fr", "Lorsqu'Power Pilot démarre", True),
+        ("fr", "La version de Power Pilot", False),
+        ("it", "La versione de Power Pilot", True),
+        ("it", "La versione di Power Pilot", False),
+    ],
+)
+def test_word_before_the_name(
+    package: Path, language: str, text: str, wrong: bool
+) -> None:
+    """A short word in front of the name can be wrong after the change."""
+    folder = package / "components/hue/translations"
+    (folder / "en.json").write_text('{"a": "Power Pilot"}')
+    (folder / f"{language}.json").write_text(json.dumps({"a": text}))
+    findings = "\n".join(gate.check_translations(package))
+    assert ("a has a wrong word before the name" in findings) is wrong
+
+
 def test_other_files(package: Path) -> None:
     """Manifests and services are read too, sources of translations are not."""
     (package / "components/hue/manifest.json").write_text('{"name": "Nabu Casa"}')

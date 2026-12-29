@@ -24,6 +24,7 @@ If Home Assistant changed something the layer depends on, the build stops and sa
 |---|---|
 | `AnchorError: <file>: expected 1x, found 0x` | The text that an edit in `transform/apply.py` replaces has changed. The last line says if one of our own fixes did that. Update that edit |
 | `<file>: <key> names the cloud service` | A new text about the cloud service. Write our own text in `OWN_TEXTS` in `transform/names.py` |
+| `<file>: <key> has a wrong word before the name` | A translation such as "l'Home Assistant" in French. Write our own text in `OWN_TEXTS` in `transform/names.py` |
 | `<n> strings with the name, expected <m>` | Read the new strings in that file, then change the number in `PYTHON_FILES` |
 | `gate: <file>:<line>: names the cloud service` | A new place in the code. Add an edit to `transform/apply.py` |
 | `gate: <file>: uses <name>, add it to the shim` | Another integration uses more of the cloud integration. Add it to `overlay/cloud` |
@@ -124,7 +125,7 @@ The first start on an existing installation does this, and later starts skip it:
 
 ## Build and test on your computer
 
-You need Docker, Python and the [GitHub CLI](https://cli.github.com).
+You need Docker, Python 3.14 with pytest and the [GitHub CLI](https://cli.github.com).
 
 ```bash
 # The frontend, only the version in pins.json
@@ -133,7 +134,7 @@ gh release download "$(python3 pins.py frontend)" --repo PowerLabs-be/power-pilo
 
 ./build.sh raspberrypi5-64   # or generic-x86-64, see pins.json
 ./test.sh raspberrypi5-64    # about 2 minutes
-python3 -m pytest tests/unit
+python3.14 -m pytest tests/unit
 tests/fixes/tool_test.sh                   # tests fixes.sh
 tests/fixes/throwaway.sh raspberrypi5-64   # tries a fix that is thrown away
 ```

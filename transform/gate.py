@@ -33,6 +33,10 @@ ALLOWED_FILES = (
 # The only server of the cloud service that is still contacted
 ALLOWED_HOSTS = {"components/power_pilot/const.py": {"account-link.nabucasa.com"}}
 _HOST = re.compile(r"[\w.-]*nabu\.?casa\.\w+")
+# "l'Home Assistant" can not become "l'Power Pilot". The name rule makes "de" of
+# "d'", but Italian says "di". The frontend has the same check.
+_WRONG_WORD = re.compile(r"\w['’]+Power[ \u00a0-]Pilot")
+_WRONG_WORD_ITALIAN = re.compile(r"\bde Power[ \u00a0-]Pilot", re.IGNORECASE)
 _TEXT_FILES = (".html", ".json", ".yaml", ".md", ".txt")
 
 
@@ -91,6 +95,13 @@ def check_translations(package: Path) -> Iterator[str]:
             count += 1
             if names.rule.names_cloud_service(text):
                 yield f"{file}: {key} names the cloud service"
+            if _WRONG_WORD.search(text) or (
+                path.stem == "it" and _WRONG_WORD_ITALIAN.search(text)
+            ):
+                yield (
+                    f"{file}: {key} has a wrong word before the name, write our "
+                    f"own text in OWN_TEXTS in transform/names.py: {text[:80]!r}"
+                )
             if (
                 component not in names.SKIP_COMPONENTS
                 and not names.is_kept_key(component, key)

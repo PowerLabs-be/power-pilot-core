@@ -1,7 +1,7 @@
 {
   "core": "2026.12.4",
   "rebuild": 2,
-  "frontend": "20261125.7+pp1",
+  "frontend": "20261125.7+pp2",
   "landingpage": "2026.10.0",
   "machines": {
     "generic-x86-64": "amd64",

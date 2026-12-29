@@ -13,6 +13,8 @@ folder="${3:?}"
 # Image names are lowercase, the name of the organization is not
 owner="${GITHUB_REPOSITORY_OWNER,,}"
 registry="${REGISTRY:-ghcr.io}"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
 image="${registry}/${owner}/${machine}-power-pilot-core"
 
 login() { # <command...>
@@ -35,13 +37,16 @@ publish() { # <file> <tag>
     exit 1
   fi
   digest="$(skopeo manifest-digest <(skopeo inspect --raw "$source"))"
-  if ! current="$(skopeo inspect --format '{{.Digest}}' "$target" 2>&1)"; then
+  # The raw text, because what is there can also be a list of images for several
+  # processors, and then skopeo looks for the one of this computer
+  if skopeo inspect --raw "$target" >"$tmp/there" 2>"$tmp/error"; then
+    current="$(skopeo manifest-digest "$tmp/there")"
+  elif grep -q "manifest unknown" "$tmp/error"; then
     # Only a clear "not there" is a reason to push, a registry with a problem is not
-    if [[ "$current" != *"manifest unknown"* ]]; then
-      echo "::error::Can't see if ${image}:$2 exists: $current"
-      exit 1
-    fi
     current=""
+  else
+    echo "::error::Can't see if ${image}:$2 exists: $(<"$tmp/error")"
+    exit 1
   fi
   if [[ -n "$current" && "$current" != "$digest" && "$2" != landingpage ]]; then
     echo "::error::${image}:$2 exists with other content. Raise \"rebuild\" in pins.json."

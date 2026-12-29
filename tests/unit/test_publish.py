@@ -14,13 +14,15 @@ case "$*" in
   *login*) cat >/dev/null ;;
   *--config*landingpage*) echo "${LABELS/VERSION/landingpage}" ;;
   *--config*) echo "${LABELS/VERSION/1.0}" ;;
-  *--raw*) echo manifest ;;
-  manifest-digest*) echo sha256:new ;;
-  *--format*)
+  *--raw*docker://*)
     [[ "$ANSWER" == sha256:* ]] && echo "$ANSWER" && exit
     echo "$ANSWER" >&2
     exit 1
     ;;
+  *--raw*) echo sha256:new ;;
+  manifest-digest*) cat "$2" ;;
+  # Without --raw it wants an image for the processor of this computer
+  inspect*) echo "no image found in image index for architecture amd64" >&2; exit 1 ;;
   copy*) echo "${*: -1}" >>"$PUSHED" ;;
 esac
 """

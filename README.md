@@ -123,7 +123,7 @@ The first start on an existing installation does this, and later starts skip it:
 
 **Backups.** A backup of Home Assistant can be restored, in the first start wizard or later. The Supervisor then wants the Core version of the backup. An older version that we never published is no problem: it keeps the newer one, and only the log says that the restore failed. A newer version than ours is refused with an explanation, because an older Core can't read that data.
 
-**Account links.** Some integrations, such as Netatmo and Spotify, may be linked through Home Assistant's account linking server. Those links keep refreshing. New links are not offered, and a link that ended explains what to do. To stop all contact with that server, set `KEEP_EXISTING_ACCOUNT_LINKS` in `overlay/power_pilot/const.py` to `False`.
+**Account links.** Some integrations, such as Netatmo, may be linked through Home Assistant's account linking server (run by Nabu Casa). Refreshing needs no account or subscription, so those links keep working after the move. New links are not offered, because they would use the app registration of another company. A link that ended explains what to do. Some end sooner than others: Spotify ends every link six months after the sign-in, and Samsung stopped the SmartThings links in December 2026. Those clients need their own credentials. To stop all contact with that server, set `KEEP_EXISTING_ACCOUNT_LINKS` in `overlay/power_pilot/const.py` to `False`.
 
 ## Build and test on your computer
 

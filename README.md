@@ -121,6 +121,8 @@ The first start on an existing installation does this, and later starts skip it:
 - Removes the cloud speech engines from voice assistants, with one notice under Repairs. Those assistants get our name, such as "Power Pilot 1", and every satellite keeps its own. An automation that chooses one by its old name needs the new one.
 - Turns off the crash reports of the Supervisor.
 
+**Backups.** A backup of Home Assistant can be restored, in the first start wizard or later. The Supervisor then wants the Core version of the backup. An older version that we never published is no problem: it keeps the newer one, and only the log says that the restore failed. A newer version than ours is refused with an explanation, because an older Core can't read that data.
+
 **Account links.** Some integrations, such as Netatmo and Spotify, may be linked through Home Assistant's account linking server. Those links keep refreshing. New links are not offered, and a link that ended explains what to do. To stop all contact with that server, set `KEEP_EXISTING_ACCOUNT_LINKS` in `overlay/power_pilot/const.py` to `False`.
 
 ## Build and test on your computer

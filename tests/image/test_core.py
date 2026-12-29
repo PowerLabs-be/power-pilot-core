@@ -7,6 +7,7 @@ import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from aiohasupervisor.exceptions import SupervisorBadRequestError
 import aiohttp
 import pytest
 
@@ -15,6 +16,7 @@ from homeassistant.components.power_pilot import account_link, migration
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import (
+    HomeAssistantError,
     OAuth2TokenRequestConnectionError,
     OAuth2TokenRequestReauthError,
     UnknownImplementationError,
@@ -214,6 +216,74 @@ async def test_backup_agents(start, agents, result, issue) -> None:
         if domain in ("backup", "power_pilot") and "nas.x" not in issue_id
     }
     assert issues == ({issue} if issue else set())
+
+
+@pytest.mark.parametrize(
+    ("version", "installed", "offered", "restored"),
+    [
+        ("2026.12.3", "2026.12.4", "2026.12.4", True),
+        ("2026.12.4", "2026.12.4", "2026.12.4", True),
+        ("2026.12.4", "2026.12.4.1", "2026.12.4.1", True),
+        # The Supervisor can install what we offer
+        ("2026.12.4", "2026.12.3", "2026.12.4", True),
+        ("2026.12.4.1", "2026.12.4", "2026.12.4.1", True),
+        # Home Assistant is ahead of us, or we skipped that version
+        ("2026.12.5", "2026.12.4", "2026.12.4", False),
+        ("2027.1.0b1", "2026.12.4.1", "2026.12.4.1", False),
+        ("2026.12.4", "2026.12.3", "2026.12.5", False),
+        # Nothing is known about newer versions
+        ("2026.12.5", "2026.12.4", None, False),
+        (None, "2026.12.4", "2026.12.4", True),
+    ],
+)
+async def test_backup_of_a_newer_version(
+    version: str | None, installed: str, offered: str | None, restored: bool
+) -> None:
+    """It is refused before anything is touched, any other one is restored."""
+    from homeassistant.components.hassio import backup
+
+    info = SimpleNamespace(version=installed, version_latest=offered)
+    # The restore itself is not part of this test, it ends at the Supervisor
+    supervisor = AsyncMock(side_effect=SupervisorBadRequestError("asked to restore"))
+    writer = object.__new__(backup.SupervisorBackupReaderWriter)
+    writer._hass = None
+    writer._client = SimpleNamespace(
+        homeassistant=SimpleNamespace(info=AsyncMock(return_value=info)),
+        backups=SimpleNamespace(partial_restore=supervisor),
+    )
+    found = SimpleNamespace(homeassistant_version=version, database_included=True)
+    agent = SimpleNamespace(
+        domain="hassio", location=None, async_get_backup=AsyncMock(return_value=found)
+    )
+    manager = SimpleNamespace(backup_agents={"hassio.local": agent})
+
+    async def restore(homeassistant: bool) -> str:
+        supervisor.reset_mock()
+        with (
+            patch.object(backup, "async_get_backup_manager", return_value=manager),
+            pytest.raises(HomeAssistantError) as error,
+        ):
+            await writer.async_restore_backup(
+                "abc",
+                agent_id="hassio.local",
+                on_progress=lambda event: None,
+                open_stream=None,
+                password=None,
+                restore_addons=["core_mosquitto"],
+                restore_database=homeassistant,
+                restore_folders=None,
+                restore_homeassistant=homeassistant,
+            )
+        return str(error.value)
+
+    message = await restore(homeassistant=True)
+    assert (message == "asked to restore") is restored
+    assert supervisor.called is restored
+    if not restored:
+        assert version in message
+        assert installed in message
+    # Only an app or a folder can come from any version
+    assert await restore(homeassistant=False) == "asked to restore"
 
 
 async def test_voice_satellites_keep_their_assistant(start, tmp_path: Path) -> None:

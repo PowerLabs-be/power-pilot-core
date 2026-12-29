@@ -299,6 +299,20 @@ def adapt_supervisor(tree: Tree) -> None:
         "from homeassistant.components import websocket_api\n",
         "from homeassistant.components.power_pilot.name_rule import brand_external\n",
     )
+    # Do not restore a backup of a version that we do not have yet
+    file = "components/hassio/backup.py"
+    tree.after(
+        file,
+        "        backup = await manager.backup_agents[agent_id].async_get_backup(backup_id)\n",
+        "        if restore_homeassistant:\n"
+        "            await async_check_version(self._client, backup.homeassistant_version)\n",
+    )
+    tree.sub(
+        file,
+        "from homeassistant.const import __version__ as HAVERSION\n",
+        "from homeassistant.components.power_pilot.restore import async_check_version\n"
+        "from homeassistant.const import __version__ as HAVERSION\n",
+    )
     # Release notes of the updates we publish
     file = "components/hassio/update.py"
     tree.sub(

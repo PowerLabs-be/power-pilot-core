@@ -412,6 +412,18 @@ def use_own_images(tree: Tree) -> None:
         tree.sub(file, '"/static/i', '"/static/power-pilot/i', count)
 
 
+def use_own_color(tree: Tree) -> None:
+    """Show our teal in the title bar of the installed web app.
+
+    The same as --primary-color in our frontend, where all other colors are.
+    """
+    tree.sub(
+        "components/frontend/helpers.py",
+        'DEFAULT_THEME_COLOR = "#2980b9"',
+        'DEFAULT_THEME_COLOR = "#00a090"',
+    )
+
+
 def set_version(tree: Tree, core: str, version: str) -> None:
     """Show our rebuild number (2026.12.3.1) in the interface and the logs."""
     if version != core and not version.startswith(f"{core}."):
@@ -439,6 +451,7 @@ def main(root: str, pins: str, version: str) -> None:
         adapt_supervisor(tree)
         adapt_names(tree)
         use_own_images(tree)
+        use_own_color(tree)
         for line in names.apply(tree.package):
             print(line)
     except (AnchorError, names.NameRuleError) as err:

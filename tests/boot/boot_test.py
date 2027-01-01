@@ -231,6 +231,11 @@ def check_common(checks: Checks, report: dict) -> None:
         report["manifest"]["name"] == "Power Pilot", "name of the installed web app"
     )
     checks.that(
+        report["manifest"]["theme_color"] == "#00a090",
+        "color of the installed web app",
+        report["manifest"]["theme_color"],
+    )
+    checks.that(
         all(
             icon["status"] == 200 and icon["size"] > 500
             for icon in report["icons"].values()
